@@ -7,7 +7,60 @@ using UnityEngine;
 
 namespace HomeTownStory.Systems
 {
-    public enum WeaponKind { Fist = 0, Pistol = 1, SMG = 2, Shotgun = 3, Launcher = 4, Grenade = 5 }
+    public enum WeaponKind { Fist = 0, Pistol = 1, SMG = 2, Shotgun = 3, Launcher = 4, Grenade = 5, Sniper = 7, StickyBomb = 8 }
+
+    /// <summary>
+    /// Sticky Charge Projectile: sticks directly onto vehicles/walls on impact,
+    /// blinks rapidly, and detonates with a massive shockwave!
+    /// </summary>
+    public class StickyBombProjectile : MonoBehaviour
+    {
+        public float fuseSeconds = 3.2f;
+        public float damage = 140f;
+        public float blastRadius = 8.5f;
+        private bool _stuck;
+        private Rigidbody _rb;
+        private Renderer _rend;
+        private Material _onMat, _offMat;
+        private float _blink;
+
+        private void Awake()
+        {
+            _rb = GetComponent<Rigidbody>();
+            _rend = GetComponent<Renderer>();
+            _onMat = Palette.CreateMaterial(Palette.CarRed, 0.95f, 0f, true);
+            _offMat = Palette.CreateMaterial(Palette.SafehouseGreen, 0.8f, 0f, true);
+        }
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (_stuck) return;
+            _stuck = true;
+            if (_rb != null)
+            {
+                _rb.isKinematic = true;
+                Destroy(GetComponent<Collider>());
+            }
+            transform.SetParent(collision.collider.transform, true);
+            AudioManager.Instance?.PlayClick();
+        }
+
+        private void Update()
+        {
+            fuseSeconds -= Time.deltaTime;
+            _blink -= Time.deltaTime;
+            if (_blink <= 0f && _rend != null)
+            {
+                _blink = fuseSeconds < 0.9f ? 0.08f : 0.25f;
+                _rend.sharedMaterial = (_rend.sharedMaterial == _onMat) ? _offMat : _onMat;
+            }
+            if (fuseSeconds <= 0f)
+            {
+                WeaponSystem.SpawnExplosionAt(transform.position, blastRadius, damage, true);
+                Destroy(gameObject);
+            }
+        }
+    }
 
     /// <summary>
     /// Individual Physical Rocket Projectile: flies straight, accelerates with
@@ -133,6 +186,8 @@ namespace HomeTownStory.Systems
                 case WeaponKind.Shotgun: return 6;
                 case WeaponKind.Launcher: return 1;
                 case WeaponKind.Grenade: return 1;
+                case WeaponKind.Sniper: return 5;
+                case WeaponKind.StickyBomb: return 1;
                 default: return 0;
             }
         }
@@ -145,19 +200,20 @@ namespace HomeTownStory.Systems
                 case WeaponKind.SMG: return 1.45f;
                 case WeaponKind.Shotgun: return 1.75f;
                 case WeaponKind.Launcher: return 2.1f;
+                case WeaponKind.Sniper: return 1.9f;
                 default: return 0.7f;
             }
         }
 
         public void UnlockAllWeapons()
         {
-            for (int i = 0; i <= 5; i++)
+            WeaponKind[] all = { WeaponKind.Fist, WeaponKind.Pistol, WeaponKind.SMG, WeaponKind.Shotgun, WeaponKind.Launcher, WeaponKind.Grenade, WeaponKind.Sniper, WeaponKind.StickyBomb };
+            foreach (var w in all)
             {
-                var w = (WeaponKind)i;
                 if (!OwnedWeapons.Contains(w)) OwnedWeapons.Add(w);
                 int cap = GetMagCapacity(w);
                 MagAmmo[w] = cap;
-                ReserveAmmo[w] = w == WeaponKind.Grenade ? 16 : (w == WeaponKind.Launcher ? 12 : 180);
+                ReserveAmmo[w] = (w == WeaponKind.Grenade || w == WeaponKind.StickyBomb) ? 14 : (w == WeaponKind.Launcher ? 12 : (w == WeaponKind.Sniper ? 40 : 180));
             }
             if (CurrentWeapon == WeaponKind.Fist) CurrentWeapon = WeaponKind.Pistol;
             IsReloading = false;
@@ -274,6 +330,8 @@ namespace HomeTownStory.Systems
                 case WeaponKind.Shotgun: UseShotgun(origin, muzzle, forward); break;
                 case WeaponKind.Launcher: UseRocketLauncher(muzzle, forward); break;
                 case WeaponKind.Grenade: UseGrenade(muzzle, forward); break;
+                case WeaponKind.Sniper: UseSniper(origin, muzzle, forward); break;
+                case WeaponKind.StickyBomb: UseStickyBomb(muzzle, forward); break;
             }
         }
 
@@ -417,6 +475,45 @@ namespace HomeTownStory.Systems
                 Physics.IgnoreCollision(gCol, pc, true);
 
             go.AddComponent<GrenadeProjectile>();
+        }
+
+        private void UseSniper(Vector3 origin, Vector3 muzzle, Vector3 forward)
+        {
+            if (!ConsumeMagRound(WeaponKind.Sniper)) return;
+            _cooldown = 1.05f;
+            AudioManager.Instance?.PlayShotgun();
+            _player.TriggerShootAnim(true);
+            _player.CharacterVisual?.TriggerMuzzleFlash();
+            FireBulletRay(origin, muzzle, forward, 140f, 115f, 14f, 0.002f);
+        }
+
+        private void UseStickyBomb(Vector3 muzzle, Vector3 forward)
+        {
+            int cur = MagAmmo.ContainsKey(WeaponKind.StickyBomb) ? MagAmmo[WeaponKind.StickyBomb] : 0;
+            int res = ReserveAmmo.ContainsKey(WeaponKind.StickyBomb) ? ReserveAmmo[WeaponKind.StickyBomb] : 0;
+            if (cur + res <= 0) { CurrentWeapon = WeaponKind.Fist; _player?.CharacterVisual?.EquipWeaponVisual(0); return; }
+            if (cur > 0) MagAmmo[WeaponKind.StickyBomb] = cur - 1;
+            else ReserveAmmo[WeaponKind.StickyBomb] = res - 1;
+
+            _cooldown = 0.65f;
+            _player.TriggerThrowAnim();
+            AudioManager.Instance?.PlayJump();
+
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "StickyBomb";
+            go.transform.position = muzzle + forward * 0.5f + Vector3.up * 0.2f;
+            go.transform.localScale = new Vector3(0.32f, 0.16f, 0.24f);
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = 0.6f;
+#if UNITY_6000_0_OR_NEWER
+            rb.linearVelocity = forward * 16f + Vector3.up * 5.2f;
+#else
+            rb.velocity = forward * 16f + Vector3.up * 5.2f;
+#endif
+            var col = go.GetComponent<Collider>();
+            foreach (var pc in _player.GetComponentsInChildren<Collider>())
+                Physics.IgnoreCollision(col, pc, true);
+            go.AddComponent<StickyBombProjectile>();
         }
 
         private void FireBulletRay(Vector3 origin, Vector3 muzzle, Vector3 forward, float range, float dmg, float push, float spread)

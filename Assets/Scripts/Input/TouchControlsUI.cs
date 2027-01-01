@@ -54,7 +54,25 @@ namespace HomeTownStory.InputSystemBridge
         private Vector2 _touchMove;
         private Vector2 _touchLookBuffer;
         private float _touchGas, _touchBrake, _touchLeft, _touchRight;
+        private bool _wasInVehicle;
         private readonly Dictionary<string, RectTransform> _movableButtons = new Dictionary<string, RectTransform>();
+
+        public void ResetAllTouchInputs()
+        {
+            _touchGas = 0f;
+            _touchBrake = 0f;
+            _touchLeft = 0f;
+            _touchRight = 0f;
+            _touchMove = Vector2.zero;
+            _touchLookBuffer = Vector2.zero;
+            IsSprinting = false;
+            IsJumpingHeld = false;
+            SteerInput = 0f;
+            ThrottleInput = 0f;
+        }
+
+        private void OnDisable() => ResetAllTouchInputs();
+        private void OnApplicationPause(bool paused) { if (paused) ResetAllTouchInputs(); }
 
         public static TouchControlsUI Create(PlayerController player)
         {
@@ -242,16 +260,38 @@ namespace HomeTownStory.InputSystemBridge
         private void Update()
         {
             bool inVehicle = _player != null && _player.IsInVehicle;
+            // CRITICAL FIX: Reset stuck gas/steering buttons whenever entering/exiting vehicle or pausing!
+            if (inVehicle != _wasInVehicle || Time.timeScale <= 0.01f)
+            {
+                _wasInVehicle = inVehicle;
+                ResetAllTouchInputs();
+            }
+#if ENABLE_INPUT_SYSTEM
+            var ts = Touchscreen.current;
+            if (ts != null && !Application.isEditor)
+            {
+                bool anyTouch = false;
+                foreach (var t in ts.touches)
+                    if (t.press.isPressed) { anyTouch = true; break; }
+                if (!anyTouch)
+                {
+                    _touchGas = 0f; _touchBrake = 0f; _touchLeft = 0f; _touchRight = 0f;
+                    _touchMove = Vector2.zero; IsSprinting = false; IsJumpingHeld = false;
+                }
+            }
+#endif
             if (_onFootPanel != null) _onFootPanel.SetActive(!inVehicle);
             if (_vehiclePanel != null) _vehiclePanel.SetActive(inVehicle);
 
             if (_enterExitBtn != null)
             {
-                bool show = inVehicle || (_player != null && _player.NearbyVehicle != null);
+                bool hasTraffic = !inVehicle && _player != null && _player.NearbyTraffic != null;
+                bool show = inVehicle || hasTraffic || (_player != null && _player.NearbyVehicle != null);
                 _enterExitBtn.SetActive(show);
                 if (show && _enterExitLabel != null)
                 {
                     if (inVehicle) _enterExitLabel.text = "EXIT";
+                    else if (hasTraffic) _enterExitLabel.text = "STEAL";
                     else _enterExitLabel.text = _player.NearbyVehicle.hidesDriverInsideCabin ? "DRIVE" : "RIDE";
                 }
             }

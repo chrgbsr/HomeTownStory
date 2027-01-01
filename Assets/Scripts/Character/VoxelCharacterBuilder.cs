@@ -74,6 +74,8 @@ namespace HomeTownStory.Character
             TorsoPivot.localPosition = new Vector3(0f, 0.76f, 0f);
 
             MakeBlock("Pelvis", TorsoPivot, new Vector3(0f, 0.05f, 0f), new Vector3(0.54f, 0.16f, 0.32f), pantsMat);
+            MakeBlock("PantsPocketL", TorsoPivot, new Vector3(-0.24f, 0.02f, 0.14f), new Vector3(0.08f, 0.10f, 0.05f), darkMat);
+            MakeBlock("PantsPocketR", TorsoPivot, new Vector3(0.24f, 0.02f, 0.14f), new Vector3(0.08f, 0.10f, 0.05f), darkMat);
             MakeBlock("Belt", TorsoPivot, new Vector3(0f, 0.13f, 0f), new Vector3(0.57f, 0.08f, 0.35f), isPoliceUniform ? darkMat : shoeMat);
             MakeBlock("Buckle", TorsoPivot, new Vector3(0f, 0.13f, 0.18f), new Vector3(0.12f, 0.07f, 0.03f), isPoliceUniform ? silverMat : goldMat);
             MakeBlock("Chest", TorsoPivot, new Vector3(0f, 0.42f, 0f), new Vector3(0.58f, 0.50f, 0.35f), shirtMat);
@@ -172,6 +174,8 @@ namespace HomeTownStory.Character
             MakeBlock(name + "_Shoulder", pivot, new Vector3(0f, -0.02f, 0f), new Vector3(0.21f, 0.18f, 0.22f), sleeveMat);
             MakeBlock(name + "_Upper",    pivot, new Vector3(0f, -0.20f, 0f), new Vector3(0.18f, 0.24f, 0.19f), sleeveMat);
             MakeBlock(name + "_Forearm",  pivot, new Vector3(0f, -0.40f, 0.02f), new Vector3(0.15f, 0.24f, 0.16f), skinMat);
+            // Subtle wristwatch / bracelet accent on wrist for extra character detail!
+            MakeBlock(name + "_Wristband", pivot, new Vector3(0f, -0.49f, 0.025f), new Vector3(0.162f, 0.045f, 0.172f), isRight ? Palette.CreateMaterial(Palette.TireDark, 0.5f) : Palette.CreateMaterial(Palette.AccentMarigold, 0.5f));
             MakeBlock(name + "_Hand",     pivot, new Vector3(0f, -0.56f, 0.03f), new Vector3(0.15f, 0.15f, 0.16f), skinMat);
 
             if (isRight)
@@ -238,6 +242,20 @@ namespace HomeTownStory.Character
                 MakeBlock("Shaft", _currentWeaponObj.transform, new Vector3(0f, 0.02f, 0.54f), new Vector3(0.065f, 0.065f, 0.86f), wood);
                 MakeBlock("Tip",   _currentWeaponObj.transform, new Vector3(0f, 0.02f, 0.99f), new Vector3(0.075f, 0.075f, 0.08f), silver);
                 muzzleZ = 1.02f;
+            }
+            else if (weaponKind == 7) // Heavy Sniper Rifle with scope!
+            {
+                MakeBlock("Stock",  _currentWeaponObj.transform, new Vector3(0f, 0.02f, -0.10f), new Vector3(0.10f, 0.14f, 0.36f), wood);
+                MakeBlock("Body",   _currentWeaponObj.transform, new Vector3(0f, 0.06f, 0.22f),  new Vector3(0.09f, 0.11f, 0.44f), metal);
+                MakeBlock("Scope",  _currentWeaponObj.transform, new Vector3(0f, 0.16f, 0.22f),  new Vector3(0.07f, 0.07f, 0.28f), metal);
+                MakeBlock("Barrel", _currentWeaponObj.transform, new Vector3(0f, 0.07f, 0.72f),  new Vector3(0.045f, 0.045f, 0.76f), silver);
+                muzzleZ = 1.14f;
+            }
+            else if (weaponKind == 8) // Sticky Bomb Charge Pack
+            {
+                MakeBlock("Pack",  _currentWeaponObj.transform, new Vector3(0f, 0.03f, 0.08f), new Vector3(0.18f, 0.10f, 0.14f), metal);
+                MakeBlock("LED",   _currentWeaponObj.transform, new Vector3(0f, 0.09f, 0.08f), new Vector3(0.05f, 0.03f, 0.05f), Palette.CreateMaterial(Palette.CarRed, 0.9f, 0f, true));
+                muzzleZ = 0.20f;
             }
             else // Grenade
             {

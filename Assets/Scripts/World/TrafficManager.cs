@@ -15,15 +15,18 @@ namespace HomeTownStory.World
     [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public class TrafficAgent : MonoBehaviour
     {
+        public TrafficKind kind;
         public List<Vector3> loopPoints;
         public float speed = 9.0f;
         public int index;
         public PlayerController playerRef;
         public float health = 100f;
+        public bool isHijacked;
 
         private Rigidbody _rb;
         private float _currentSpeed;
         private float _stunTimer;
+        private float _hornCooldown;
 
         private void Awake()
         {
@@ -46,23 +49,7 @@ namespace HomeTownStory.World
             AudioManager.Instance?.PlayCrash(0.55f);
             if (health <= 0f)
             {
-                // Cartoon explosion burst & respawn
-                var mat = Palette.CreateMaterial(Palette.AccentMarigold, 0.5f, 0f, true);
-                for (int i = 0; i < 8; i++)
-                {
-                    var sp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    sp.transform.position = transform.position + Vector3.up;
-                    sp.transform.localScale = Vector3.one * 0.45f;
-                    sp.GetComponent<Renderer>().sharedMaterial = mat;
-                    var srb = sp.AddComponent<Rigidbody>();
-#if UNITY_6000_0_OR_NEWER
-                    srb.linearVelocity = new Vector3(Random.Range(-8f, 8f), Random.Range(5f, 11f), Random.Range(-8f, 8f));
-#else
-                    srb.velocity = new Vector3(Random.Range(-8f, 8f), Random.Range(5f, 11f), Random.Range(-8f, 8f));
-#endif
-                    Destroy(sp.GetComponent<Collider>());
-                    Destroy(sp, 0.8f);
-                }
+                HomeTownStory.Systems.WeaponSystem.SpawnExplosionAt(transform.position + Vector3.up * 0.8f, 8.5f, 110f, true);
                 health = 100f;
                 if (loopPoints != null && loopPoints.Count > 0)
                     transform.position = loopPoints[index % loopPoints.Count] + Vector3.up * 0.2f;
@@ -83,6 +70,7 @@ namespace HomeTownStory.World
 
         private void FixedUpdate()
         {
+            if (isHijacked) return;
             if (_stunTimer > 0f)
             {
                 _stunTimer -= Time.fixedDeltaTime;
@@ -106,7 +94,16 @@ namespace HomeTownStory.World
             if (playerRef != null)
             {
                 Vector3 tp = playerRef.transform.position - transform.position; tp.y = 0f;
-                if (tp.magnitude < 8.5f && Vector3.Dot(dir, tp.normalized) > 0.65f) blocked = true;
+                if (tp.magnitude < 9.5f && Vector3.Dot(dir, tp.normalized) > 0.65f) blocked = true;
+            }
+            if (_hornCooldown > 0f) _hornCooldown -= Time.fixedDeltaTime;
+            if (blocked && _hornCooldown <= 0f && playerRef != null && Vector3.Distance(transform.position, playerRef.transform.position) < 22f)
+            {
+                _hornCooldown = Random.Range(2.4f, 4.2f);
+                var vk = kind == TrafficKind.Bike ? HomeTownStory.TownSystem.VehicleKind.Bike
+                       : kind == TrafficKind.AutoRickshaw ? HomeTownStory.TownSystem.VehicleKind.AutoRickshaw
+                       : HomeTownStory.TownSystem.VehicleKind.Car;
+                AudioManager.Instance?.PlayHornForKind(vk);
             }
 
             _currentSpeed = Mathf.MoveTowards(_currentSpeed, blocked ? 0f : speed, Time.fixedDeltaTime * 11f);
@@ -152,6 +149,7 @@ namespace HomeTownStory.World
                 var go = BuildTrafficVisual(kinds[i], i, root);
                 go.transform.position = loop[startIdx];
                 var ag = go.AddComponent<TrafficAgent>();
+                ag.kind = kinds[i];
                 ag.loopPoints = loop;
                 ag.index = (startIdx + 1) % loop.Count;
                 ag.speed = kinds[i] == TrafficKind.Bike ? 11f : (kinds[i] == TrafficKind.AutoRickshaw ? 8f : 9.5f);
@@ -169,6 +167,8 @@ namespace HomeTownStory.World
             Material lightMat = Palette.CreateMaterial(Palette.HeadlightGlow, 0.5f, 0f, true);
             Material glassMat = Palette.CreateMaterial(Palette.WindowGlass, 0.7f);
 
+            // Contact shadow beneath every NPC traffic vehicle!
+            Block(go.transform, new Vector3(0f, 0.02f, 0f), new Vector3(kind == TrafficKind.Bike ? 0.9f : 2.1f, 0.02f, kind == TrafficKind.Bike ? 2.2f : 3.9f), Palette.CreateMaterial(new Color(0.04f, 0.04f, 0.06f, 0.42f), 0f));
             if (kind == TrafficKind.AutoRickshaw)
             {
                 col.size = new Vector3(1.5f, 1.7f, 2.7f); col.center = new Vector3(0f, 0.85f, 0f);
@@ -209,6 +209,46 @@ namespace HomeTownStory.World
                 Block(go.transform, new Vector3(0.92f, 0.32f, -1.22f), new Vector3(0.28f, 0.64f, 0.64f), tireMat);
             }
             return go;
+        }
+
+        public static HomeTownStory.Vehicles.VehicleBase ConvertToDrivable(TrafficAgent agent, PlayerController thief)
+        {
+            if (agent == null) return null;
+            agent.isHijacked = true;
+            var go = agent.gameObject;
+            var seat = new GameObject("SeatMount").transform;
+            seat.SetParent(go.transform, false);
+
+            HomeTownStory.Vehicles.VehicleBase vb;
+            if (agent.kind == TrafficKind.Bike)
+            {
+                var bike = go.AddComponent<HomeTownStory.Vehicles.BlockyBikeController>();
+                bike.displayName = "Stolen Bike";
+                bike.kind = HomeTownStory.TownSystem.VehicleKind.Bike;
+                seat.localPosition = new Vector3(0f, 0.2f, -0.15f);
+                bike.SeatMount = seat;
+                vb = bike;
+            }
+            else if (agent.kind == TrafficKind.AutoRickshaw)
+            {
+                var auto = go.AddComponent<HomeTownStory.Vehicles.SpecialVehicleController>();
+                auto.displayName = "Stolen Auto";
+                auto.kind = HomeTownStory.TownSystem.VehicleKind.AutoRickshaw;
+                seat.localPosition = new Vector3(0f, 0.3f, 0f);
+                auto.SeatMount = seat;
+                vb = auto;
+            }
+            else
+            {
+                var car = go.AddComponent<HomeTownStory.Vehicles.BlockyCarController>();
+                car.displayName = "Stolen Car";
+                car.kind = HomeTownStory.TownSystem.VehicleKind.Car;
+                seat.localPosition = new Vector3(-0.35f, 0.25f, 0f);
+                car.SeatMount = seat;
+                vb = car;
+            }
+            Object.Destroy(agent);
+            return vb;
         }
 
         private static void Block(Transform parent, Vector3 pos, Vector3 scale, Material mat)

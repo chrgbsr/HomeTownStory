@@ -35,6 +35,7 @@ namespace HomeTownStory.Character
         public bool IsInVehicle => CurrentVehicle != null;
         public VehicleBase CurrentVehicle { get; private set; }
         public VehicleBase NearbyVehicle { get; private set; }
+        public HomeTownStory.World.TrafficAgent NearbyTraffic { get; private set; }
         public bool IsSwimming { get; private set; }
         public bool IsClimbing { get; private set; }
         public bool GodMode { get; set; }
@@ -58,8 +59,8 @@ namespace HomeTownStory.Character
         private float _stunTimer;
         private Vector3 _ejectVelocity;
 
-        // Action animation state (punch combo, shoot recoil, throw, hit stagger, busted, swim!)
-        private enum ActionAnim { None, PunchL, PunchR, Shoot, Throw, Hit, Busted }
+        // Action animation state (punch combo, shoot recoil, throw, hit stagger, busted, carjack, swim!)
+        private enum ActionAnim { None, PunchL, PunchR, Shoot, Throw, Hit, Busted, Carjack }
         private ActionAnim _actionAnim = ActionAnim.None;
         private float _actionTimer;
         private float _actionDuration;
@@ -68,6 +69,27 @@ namespace HomeTownStory.Character
         private bool _wasSwimming;
         private float _waterSurfaceY;
         private HomeTownStory.TownSystem.TownWorldBuilder _worldRef;
+        private VehicleBase _pendingStealVehicle;
+        private HomeTownStory.World.TrafficAgent _pendingStealTraffic;
+
+        private static readonly string[] PlayerStealLines =
+        {
+            "हट बे चूतिए, अब मैं चलाऊँगा!",
+            "निकल बाहर साले, तेरी गाड़ी आज मेरी हुई!",
+            "साइड हो जा रे, बहुत बड़ी इमरजेंसी है!",
+            "लाइसेंस क्या दिखाऊँ, पहले चाबी दे!",
+            "भाई थोड़ी देर घुमा के वापस कर दूँगा, पक्का!",
+            "ये गाड़ी मेरे लिए ही बनी है बे, उतर!"
+        };
+        private static readonly string[] OwnerCryLines =
+        {
+            "मत करो साहब जी, गरीब की बददुआ लगेगी!",
+            "अरे भाई किश्त अभी बाकी है, मत ले जा!",
+            "ओए कुत्ते कमीने, मेरी गाड़ी छोड़!",
+            "अरे मेरी बीवी मारेगी रे, गाड़ी वापस कर!",
+            "चोर! चोर! कोई रोको इसको!",
+            "हाय राम, पेट्रोल अभी-अभी डलवाया था!"
+        };
 
         private void Awake()
         {
@@ -170,6 +192,27 @@ namespace HomeTownStory.Character
             AudioManager.Instance?.PlayBusted();
         }
 
+        private void StartCarjack(VehicleBase parked, HomeTownStory.World.TrafficAgent traffic)
+        {
+            _pendingStealVehicle = parked;
+            _pendingStealTraffic = traffic;
+            _actionAnim = ActionAnim.Carjack;
+            _actionDuration = 0.62f;
+            _actionTimer = _actionDuration;
+
+            Transform targetTf = traffic != null ? traffic.transform : parked.transform;
+            Vector3 flatRight = new Vector3(targetTf.right.x, 0f, targetTf.right.z);
+            if (flatRight.sqrMagnitude < 0.001f) flatRight = Vector3.right;
+            flatRight.Normalize();
+            Vector3 sidePos = targetTf.position - flatRight * 1.65f;
+            sidePos.y = transform.position.y;
+            Teleport(sidePos, Quaternion.LookRotation(flatRight).eulerAngles.y);
+
+            AudioManager.Instance?.PlayDoor();
+            if (traffic != null || (parked != null && parked.displayName.Contains("Police")))
+                HindiVoiceManager.Instance?.Speak(PlayerStealLines[Random.Range(0, PlayerStealLines.Length)], VoicePersona.VillagerMale, true);
+        }
+
         private void CheckWaterBounds()
         {
             if (_worldRef == null)
@@ -233,6 +276,36 @@ namespace HomeTownStory.Character
                 return;
             }
 
+            if (_actionAnim == ActionAnim.Carjack)
+            {
+                _actionTimer -= Time.deltaTime;
+                UpdateProceduralMotion();
+                if (_actionTimer <= 0f)
+                {
+                    _actionAnim = ActionAnim.None;
+                    VehicleBase targetVeh = _pendingStealVehicle;
+                    if (_pendingStealTraffic != null)
+                    {
+                        var tr = _pendingStealTraffic;
+                        _pendingStealTraffic = null;
+                        // Spawn ejected angry/pleading driver onto the street with ragdoll push!
+                        Vector3 ejectPos = tr.transform.position - tr.transform.right * 2.1f + Vector3.up * 0.2f;
+                        var ownerNpc = HomeTownStory.World.NPCSpawner.SpawnOne(null, ejectPos, new System.Collections.Generic.List<Vector3> { ejectPos + Vector3.forward * 10f }, this, false, false, false, Random.Range(0, 99));
+                        ownerNpc.TakeHit(2f, (-tr.transform.right * 6.5f + Vector3.up * 3.8f), false);
+                        ownerNpc.SayHindi(OwnerCryLines[Random.Range(0, OwnerCryLines.Length)], 0.5f);
+                        targetVeh = HomeTownStory.World.TrafficManager.ConvertToDrivable(tr, this);
+                        HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(0.75f);
+                    }
+                    else if (targetVeh != null && targetVeh.displayName.Contains("Police"))
+                    {
+                        HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(1.5f);
+                    }
+                    _pendingStealVehicle = null;
+                    if (targetVeh != null) EnterVehicle(targetVeh);
+                }
+                return;
+            }
+
             if (IsInVehicle)
             {
                 if (TouchControlsUI.ConsumeEnterExitPressed())
@@ -242,10 +315,18 @@ namespace HomeTownStory.Character
 
             AudioManager.Instance?.UpdateEngine(false, false, 0f);
 
-            if (TouchControlsUI.ConsumeEnterExitPressed() && NearbyVehicle != null)
+            if (TouchControlsUI.ConsumeEnterExitPressed())
             {
-                EnterVehicle(NearbyVehicle);
-                return;
+                if (NearbyTraffic != null)
+                {
+                    StartCarjack(null, NearbyTraffic);
+                    return;
+                }
+                if (NearbyVehicle != null)
+                {
+                    StartCarjack(NearbyVehicle, null);
+                    return;
+                }
             }
 
             CheckWaterBounds();
@@ -282,8 +363,10 @@ namespace HomeTownStory.Character
                 if (_velocity.y < 0f) _velocity.y = -2f;
                 if (!_wasGrounded)
                 {
-                    _squashTimer = 0.12f;
+                    _squashTimer = 0.14f;
                     AudioManager.Instance?.PlayLand();
+                    if (_velocity.y < -8f)
+                        HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(transform.position + Vector3.up * 0.1f, Palette.GroundDust, 3);
                 }
             }
             else
@@ -440,6 +523,17 @@ namespace HomeTownStory.Character
                     CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(swing * 0.85f, 0f, -4f);
             }
 
+            // Realistic airborne falling animation (flailing arms + bent knees!)
+            if (!_controller.isGrounded && !IsSwimming && _actionAnim == ActionAnim.None && _velocity.y < -2.4f)
+            {
+                float flail = Mathf.Sin(Time.time * 13f) * 24f;
+                if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-115f + flail, 0f, 38f);
+                if (CharacterVisual.RightArmPivot != null && !CharacterVisual.HasWeaponEquipped) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-115f - flail, 0f, -38f);
+                if (CharacterVisual.LeftLegPivot != null) CharacterVisual.LeftLegPivot.localRotation = Quaternion.Euler(-22f, 0f, 6f);
+                if (CharacterVisual.RightLegPivot != null) CharacterVisual.RightLegPivot.localRotation = Quaternion.Euler(14f, 0f, -6f);
+                if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(-10f, 0f, flail * 0.18f);
+            }
+
             // Overlay Action Animations (Punch Combo, Shoot Recoil, Throw, Hit, Busted!)
             if (_actionAnim != ActionAnim.None)
             {
@@ -472,6 +566,12 @@ namespace HomeTownStory.Character
                         if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-160f, 0f, 16f);
                         if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-160f, 0f, -16f);
                         if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(-4f, 0f, 0f);
+                        break;
+                    case ActionAnim.Carjack:
+                        // Wrench open door -> pull driver out -> step in!
+                        if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(Mathf.Lerp(-40f, -110f, punchCurve), -28f * punchCurve, 0f);
+                        if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-85f * punchCurve, 22f * punchCurve, 0f);
+                        if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(20f * punchCurve, -22f * punchCurve, 0f);
                         break;
                 }
             }
@@ -506,22 +606,30 @@ namespace HomeTownStory.Character
             if (IsInVehicle)
             {
                 NearbyVehicle = CurrentVehicle;
+                NearbyTraffic = null;
                 return;
             }
 
             VehicleBase closest = null;
-            float bestDist = 4.2f;
+            float bestDist = 4.4f;
             var all = FindObjectsByType<VehicleBase>(FindObjectsSortMode.None);
             foreach (var v in all)
             {
                 float d = Vector3.Distance(transform.position, v.transform.position);
-                if (d < bestDist)
-                {
-                    bestDist = d;
-                    closest = v;
-                }
+                if (d < bestDist) { bestDist = d; closest = v; }
             }
             NearbyVehicle = closest;
+
+            HomeTownStory.World.TrafficAgent closestTr = null;
+            float bestTr = 4.8f;
+            var trAll = FindObjectsByType<HomeTownStory.World.TrafficAgent>(FindObjectsSortMode.None);
+            foreach (var t in trAll)
+            {
+                if (t.isHijacked) continue;
+                float d = Vector3.Distance(transform.position, t.transform.position);
+                if (d < bestTr) { bestTr = d; closestTr = t; }
+            }
+            NearbyTraffic = (closestTr != null && (closest == null || bestTr < bestDist)) ? closestTr : null;
         }
 
         public void EnterVehicle(VehicleBase vehicle)
@@ -574,6 +682,19 @@ namespace HomeTownStory.Character
         {
             if (CurrentVehicle == null) return;
             var v = CurrentVehicle;
+            float speedKmh = v.CurrentSpeedKmh;
+            Vector3 vehVel = v.transform.forward * (speedKmh / 3.6f);
+
+            // GTA V Dive-Out Bail Physics when jumping out of a fast-moving vehicle (> 36 km/h)!
+            if (speedKmh > 36f)
+            {
+                AudioManager.Instance?.PlayCrash(0.42f);
+                Vector3 side = -v.transform.right * 3.8f + Vector3.up * 3.2f + vehVel * 0.65f;
+                KnockOffVehicle(side, 8f);
+                HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(transform.position, Palette.GroundDust, 4);
+                return;
+            }
+
             v.SetDriver(null);
             transform.SetParent(null, true);
             if (CharacterVisual != null && CharacterVisual.VisualRoot != null)

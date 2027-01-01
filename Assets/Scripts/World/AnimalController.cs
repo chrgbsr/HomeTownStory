@@ -60,7 +60,7 @@ namespace HomeTownStory.World
         private void PlayAnimalSound()
         {
             if (_soundCooldown > 0f) return;
-            _soundCooldown = Random.Range(5f, 10f);
+            _soundCooldown = Random.Range(3.5f, 7.0f);
             if (kind == AnimalKind.Cow) AudioManager.Instance?.PlayCowMoo();
             else if (kind == AnimalKind.Dog) AudioManager.Instance?.PlayDogBark();
             else AudioManager.Instance?.PlayGoatBleat();
@@ -87,7 +87,7 @@ namespace HomeTownStory.World
             if (friendlyTarget != null && _soundCooldown <= 0f)
             {
                 float distToPlayer = Vector3.Distance(transform.position, friendlyTarget.transform.position);
-                if (distToPlayer < 18f && Random.value < 0.004f)
+                if (distToPlayer < 22f && Random.value < 0.012f)
                     PlayAnimalSound();
             }
 

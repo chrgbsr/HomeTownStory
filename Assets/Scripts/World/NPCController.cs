@@ -147,18 +147,20 @@ namespace HomeTownStory.World
             {
                 var hitLines = isFemale ? HitHindiFemale : HitHindiMale;
                 SayHindi(hitLines[Random.Range(0, hitLines.Length)], 2.2f);
-                if (raiseWanted) HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(1f);
+                // NO wanted level on mere hits — 1★ triggers ONLY when a civilian NPC dies (after ~5–6 punches)!
             }
             else if (isPolice)
             {
                 SayHindi(PoliceHindi[Random.Range(0, PoliceHindi.Length)], 2.2f);
-                if (raiseWanted) HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(1.5f);
+                if (raiseWanted) HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(1.0f);
             }
 
             if (health <= 0f)
             {
                 _isDead = true;
                 TriggerLimbRagdoll(launchVelocity);
+                if (!isZombie && !isBoss && !isPolice && raiseWanted)
+                    HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(1.0f); // 1★ case on NPC death!
                 int reward = isBoss ? 2500 : (isZombie ? 120 : Random.Range(25, 95));
                 SaveManager.Data.money += reward;
                 if (isBoss) HomeTownStory.Systems.MissionManager.Instance?.NotifyBossDefeated();
@@ -332,6 +334,8 @@ namespace HomeTownStory.World
             if (visual == null) return;
             if (visual.LeftLegPivot != null) visual.LeftLegPivot.localRotation = Quaternion.Lerp(visual.LeftLegPivot.localRotation, Quaternion.identity, Time.deltaTime * 8f);
             if (visual.RightLegPivot != null) visual.RightLegPivot.localRotation = Quaternion.Lerp(visual.RightLegPivot.localRotation, Quaternion.identity, Time.deltaTime * 8f);
+            if (visual.HeadPivot != null)
+                visual.HeadPivot.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 1.1f + _phase) * 18f, 0f);
         }
 
         public void SetPoliceTier(int tier)
@@ -390,7 +394,7 @@ namespace HomeTownStory.World
             walker.isFemale = female;
             walker.isZombie = isZombie;
             walker.isBoss = isBoss;
-            walker.health = isBoss ? 400f : isPolice ? 95f : isZombie ? 50f : 60f;
+            walker.health = isBoss ? 400f : isPolice ? 95f : isZombie ? 50f : 120f;
             walker.walkSpeed = Random.Range(2.0f, 3.1f);
             return walker;
         }

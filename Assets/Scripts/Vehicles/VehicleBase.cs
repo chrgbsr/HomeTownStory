@@ -33,6 +33,9 @@ namespace HomeTownStory.Vehicles
         protected Vector3 SpawnPosition;
         protected Quaternion SpawnRotation;
         protected float TumbleTimer;
+        private float _damageVfxTimer;
+        private float _fireBlastTimer;
+        private bool _isBurningDoom;
 
         protected virtual void Awake()
         {
@@ -69,26 +72,65 @@ namespace HomeTownStory.Vehicles
             Rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
         }
 
+        protected virtual void Update()
+        {
+            // Continuous GTA-style visible smoke (<65% HP), engine fire (<35% HP), and imminent blast!
+            if (health <= 0f || health >= maxHealth * 0.65f) return;
+            _damageVfxTimer -= Time.deltaTime;
+            if (_damageVfxTimer <= 0f)
+            {
+                _damageVfxTimer = health < maxHealth * 0.35f ? 0.14f : 0.28f;
+                Vector3 hoodPos = transform.position + transform.forward * 1.4f + Vector3.up * 1.0f;
+                Color puff = health < maxHealth * 0.35f
+                    ? (Random.value < 0.55f ? Palette.AccentMarigold : Palette.CarRed)
+                    : Palette.ShadowSlate;
+                HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(hoodPos, puff, 1);
+            }
+
+            if (_isBurningDoom)
+            {
+                _fireBlastTimer -= Time.deltaTime;
+                if (_fireBlastTimer <= 0f)
+                {
+                    _isBurningDoom = false;
+                    ExplodeVehicle();
+                }
+            }
+        }
+
         public virtual void ApplyDamage(float amount)
         {
-            health -= amount;
-            if (health <= 60f && health > 30f && Random.value < 0.25f)
-                HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(transform.position + Vector3.up * 1.4f, Palette.ShadowSlate, 2); // Smoke
-            else if (health <= 30f && health > 0f && Random.value < 0.35f)
-                HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(transform.position + Vector3.up * 1.4f, Palette.AccentMarigold, 2); // Fire
+            if (amount <= 0f) return;
+            health = Mathf.Max(0f, health - amount);
+            if (health <= maxHealth * 0.18f && !_isBurningDoom)
+            {
+                _isBurningDoom = true;
+                _fireBlastTimer = 2.6f; // Brief dramatic countdown before huge explosion!
+            }
             if (health <= 0f)
             {
-                AudioManager.Instance?.PlayCrash(1f);
-                HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(transform.position + Vector3.up, Palette.CarRed, 12);
-                if (HasDriver) Driver.KnockOffVehicle(Vector3.up * 9f - transform.forward * 6f, 20f);
-                Respawn();
+                _isBurningDoom = false;
+                ExplodeVehicle();
             }
+        }
+
+        protected virtual void ExplodeVehicle()
+        {
+            Vector3 blastPos = transform.position + Vector3.up * 0.8f;
+            HomeTownStory.Systems.WeaponSystem.SpawnExplosionAt(blastPos, 9.5f, 120f, true);
+            if (HasDriver) Driver.KnockOffVehicle(Vector3.up * 10f - transform.forward * 7f, 28f);
+            // Pop vehicle slightly into the air dramatically before respawning!
+            Rb.constraints = RigidbodyConstraints.None;
+            Rb.AddForce(Vector3.up * 8f, ForceMode.VelocityChange);
+            Respawn();
         }
 
         public virtual void Respawn()
         {
             health = maxHealth;
             IsTumbled = false;
+            _isBurningDoom = false;
+            _fireBlastTimer = 0f;
             TumbleTimer = 0f;
             transform.SetPositionAndRotation(SpawnPosition, SpawnRotation);
             SetRbVelocity(Vector3.zero);

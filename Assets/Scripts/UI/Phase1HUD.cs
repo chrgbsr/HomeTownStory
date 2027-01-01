@@ -332,6 +332,8 @@ namespace HomeTownStory.UI
                 addBtn("SHOTGUN (₹850)", Palette.ButtonNeutral, () => WeaponSystem.Instance?.BuyWeapon(WeaponKind.Shotgun, 850, 28));
                 addBtn("LAUNCHER (₹1500)", Palette.ButtonDanger, () => WeaponSystem.Instance?.BuyWeapon(WeaponKind.Launcher, 1500, 12));
                 addBtn("GRENADES (₹400)", Palette.ButtonDanger, () => WeaponSystem.Instance?.BuyWeapon(WeaponKind.Grenade, 400, 8));
+                addBtn("HEAVY SNIPER (₹1800)", Palette.ButtonDanger, () => WeaponSystem.Instance?.BuyWeapon(WeaponKind.Sniper, 1800, 20));
+                addBtn("STICKY BOMB (₹750)", Palette.ButtonDanger, () => WeaponSystem.Instance?.BuyWeapon(WeaponKind.StickyBomb, 750, 6));
                 addBtn("FULL ARMOUR (₹200)", Palette.ArmourBlue, () => { if (SaveManager.Data.money >= 200 && _player != null) { SaveManager.Data.money -= 200; _player.armour = _player.maxArmour; SaveManager.Save(); } });
                 addBtn("FULL HEALTH (₹100)", Palette.ButtonPositive, () => { if (SaveManager.Data.money >= 100 && _player != null) { SaveManager.Data.money -= 100; _player.health = _player.maxHealth; SaveManager.Save(); } });
                 addBtn("BUY JETPACK (₹2000)", Palette.AccentMarigold, () => { if (SaveManager.Data.money >= 2000 && _player != null) { SaveManager.Data.money -= 2000; _player.HasJetpack = true; SaveManager.Save(); } });
@@ -360,7 +362,7 @@ namespace HomeTownStory.UI
             else if (tab == 5) // CREDITS (cleanly inside Settings > Credits!)
             {
                 var cr = MakeText("CreditsTxt", _settingsContent,
-                    "HOMETOWN STORY  —  v1.4.0\n\n" +
+                    "HOMETOWN STORY  —  v1.5.0\n\n" +
                     "Original 3D Open-World Action-Adventure (Unity 6 URP, Android)\n\n" +
                     "Map & Road Data:\n" +
                     "Map data © OpenStreetMap contributors (openstreetmap.org)\n\n" +
