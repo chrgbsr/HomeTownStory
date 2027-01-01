@@ -12,13 +12,10 @@ using UnityEngine.InputSystem.UI;
 namespace HomeTownStory.InputSystemBridge
 {
     /// <summary>
-    /// Full landscape Android touch controls with:
-    /// - Virtual joystick (left thumb)
-    /// - Camera look drag pad (right side)
-    /// - Context buttons: Jump, Sprint, 1P/3P Cam, Enter/Exit Vehicle
-    /// - Driving controls: Gas, Brake, Left, Right + optional Tilt Steering toggle
-    /// - Adjustable layout mode (drag buttons to customize positions, saved offline)
-    /// - Full Keyboard/Mouse fallback inside the Unity Editor for quick testing
+    /// Sleek, modern GTA/open-world mobile touch controls:
+    /// - Translucent glass circular joystick & thumb buttons with press bounce
+    /// - Dedicated Horn + Upright/Reset Vehicle buttons
+    /// - Optional Tilt Steering toggle & draggable Layout editor saved offline
     /// </summary>
     public class TouchControlsUI : MonoBehaviour
     {
@@ -44,6 +41,7 @@ namespace HomeTownStory.InputSystemBridge
         private GameObject _onFootPanel;
         private GameObject _vehiclePanel;
         private GameObject _enterExitBtn;
+        private GameObject _uprightBtn;
         private Text _enterExitLabel;
         private Text _tiltLabel;
         private Text _layoutLabel;
@@ -64,7 +62,6 @@ namespace HomeTownStory.InputSystemBridge
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280f, 720f);
             scaler.matchWidthOrHeight = 0.5f;
-
             go.AddComponent<GraphicRaycaster>();
 
             var ui = go.AddComponent<TouchControlsUI>();
@@ -90,6 +87,7 @@ namespace HomeTownStory.InputSystemBridge
 
         public void ToggleLayoutEditMode()
         {
+            AudioManager.Instance?.PlayClick();
             IsEditLayoutMode = !IsEditLayoutMode;
             if (_layoutLabel != null)
                 _layoutLabel.text = IsEditLayoutMode ? "DONE" : "LAYOUT";
@@ -99,79 +97,97 @@ namespace HomeTownStory.InputSystemBridge
 
         public void ToggleTiltSteering()
         {
+            AudioManager.Instance?.PlayClick();
             UseTiltSteering = !UseTiltSteering;
             SaveManager.Data.useTiltSteering = UseTiltSteering;
             SaveManager.Save();
             if (_tiltLabel != null)
-                _tiltLabel.text = UseTiltSteering ? "TILT: ON" : "TILT: OFF";
+                _tiltLabel.text = UseTiltSteering ? "TILT ON" : "TILT OFF";
         }
 
         private void BuildUI(Transform root)
         {
-            // Invisible right-half look drag zone behind buttons
-            var lookPad = CreateRect("LookPad", root, new Vector2(0.45f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
+            Sprite circleSolid = ProceduralVisuals.GetCircleSprite(false);
+            Sprite circleRing = ProceduralVisuals.GetCircleSprite(true, 0.08f);
+            Sprite pill = ProceduralVisuals.GetRoundedSprite(20f, 2.5f);
+            Font font = Palette.GetUIFont();
+
+            // Invisible right-half look drag zone
+            var lookPad = CreateRect("LookPad", root, new Vector2(0.40f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
             var lookImg = lookPad.gameObject.AddComponent<Image>();
             lookImg.color = new Color(0f, 0f, 0f, 0.004f);
-            var lookHandler = lookPad.gameObject.AddComponent<LookPadHandler>();
-            lookHandler.OnDragDelta += d => _touchLookBuffer += d;
+            lookPad.gameObject.AddComponent<LookPadHandler>().OnDragDelta += d => _touchLookBuffer += d;
 
-            // On-foot panel
+            // --- ON-FOOT PANEL ---
             _onFootPanel = CreateRect("OnFootPanel", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
 
-            var joyBase = CreateCircleButton("Joystick", _onFootPanel.transform, new Vector2(0f, 0f), new Vector2(150f, 145f), 170f, Palette.PanelDark);
-            var joyKnob = CreateCircleButton("Knob", joyBase.transform, new Vector2(0.5f, 0.5f), Vector2.zero, 72f, Palette.AccentMarigold);
+            var joyBase = CreateCircle("Joystick", _onFootPanel.transform, new Vector2(0f, 0f), new Vector2(148f, 140f), 178f, new Color(0.08f, 0.10f, 0.15f, 0.42f), circleSolid);
+            CreateCircle("JoyRing", joyBase, new Vector2(0.5f, 0.5f), Vector2.zero, 178f, new Color(1f, 1f, 1f, 0.35f), circleRing);
+            var joyKnob = CreateCircle("Knob", joyBase, new Vector2(0.5f, 0.5f), Vector2.zero, 72f, new Color(0.96f, 0.65f, 0.14f, 0.88f), circleSolid);
             var joyHandler = joyBase.gameObject.AddComponent<VirtualJoystickHandler>();
             joyHandler.knob = joyKnob;
             joyHandler.maxRadius = 60f;
             joyHandler.OnValueChanged += v => _touchMove = v;
             RegisterMovable("Joystick", joyBase);
 
-            var jumpBtn = CreateActionButton("Btn_Jump", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-120f, 125f), new Vector2(110f, 110f), "JUMP", Palette.ButtonPositive);
-            AddHoldEvents(jumpBtn.gameObject, () => { _jumpQueued = true; IsJumpingHeld = true; }, () => IsJumpingHeld = false);
+            var jumpBtn = CreateGlassCircleBtn("Btn_Jump", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-118f, 128f), 108f, "JUMP", new Color(0.16f, 0.72f, 0.42f, 0.78f), circleSolid, font);
+            AddHoldEvents(jumpBtn.gameObject, () => { _jumpQueued = true; IsJumpingHeld = true; }, () => IsJumpingHeld = false, jumpBtn);
             RegisterMovable("Btn_Jump", jumpBtn);
 
-            var sprintBtn = CreateActionButton("Btn_Sprint", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-245f, 100f), new Vector2(96f, 84f), "RUN", Palette.AccentMarigold);
-            AddHoldEvents(sprintBtn.gameObject, () => IsSprinting = true, () => IsSprinting = false);
+            var sprintBtn = CreateGlassCircleBtn("Btn_Sprint", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-240f, 96f), 88f, "RUN", new Color(0.96f, 0.65f, 0.14f, 0.78f), circleSolid, font);
+            AddHoldEvents(sprintBtn.gameObject, () => IsSprinting = true, () => IsSprinting = false, sprintBtn);
             RegisterMovable("Btn_Sprint", sprintBtn);
 
-            // Vehicle panel
+            // --- VEHICLE PANEL ---
             _vehiclePanel = CreateRect("VehiclePanel", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
 
-            var leftBtn = CreateActionButton("Btn_Left", _vehiclePanel.transform, new Vector2(0f, 0f), new Vector2(105f, 115f), new Vector2(108f, 108f), "<", Palette.ButtonNeutral);
-            AddHoldEvents(leftBtn.gameObject, () => _touchLeft = 1f, () => _touchLeft = 0f);
+            var leftBtn = CreateGlassCircleBtn("Btn_Left", _vehiclePanel.transform, new Vector2(0f, 0f), new Vector2(106f, 120f), 114f, "◀", new Color(0.12f, 0.15f, 0.22f, 0.74f), circleSolid, font, 34);
+            AddHoldEvents(leftBtn.gameObject, () => _touchLeft = 1f, () => _touchLeft = 0f, leftBtn);
             RegisterMovable("Btn_Left", leftBtn);
 
-            var rightBtn = CreateActionButton("Btn_Right", _vehiclePanel.transform, new Vector2(0f, 0f), new Vector2(230f, 115f), new Vector2(108f, 108f), ">", Palette.ButtonNeutral);
-            AddHoldEvents(rightBtn.gameObject, () => _touchRight = 1f, () => _touchRight = 0f);
+            var rightBtn = CreateGlassCircleBtn("Btn_Right", _vehiclePanel.transform, new Vector2(0f, 0f), new Vector2(238f, 120f), 114f, "▶", new Color(0.12f, 0.15f, 0.22f, 0.74f), circleSolid, font, 34);
+            AddHoldEvents(rightBtn.gameObject, () => _touchRight = 1f, () => _touchRight = 0f, rightBtn);
             RegisterMovable("Btn_Right", rightBtn);
 
-            var gasBtn = CreateActionButton("Btn_Gas", _vehiclePanel.transform, new Vector2(1f, 0f), new Vector2(-115f, 125f), new Vector2(116f, 128f), "GAS", Palette.ButtonPositive);
-            AddHoldEvents(gasBtn.gameObject, () => _touchGas = 1f, () => _touchGas = 0f);
+            var gasBtn = CreateGlassPillBtn("Btn_Gas", _vehiclePanel.transform, new Vector2(1f, 0f), new Vector2(-112f, 134f), new Vector2(114f, 146f), "GAS\n▲", new Color(0.15f, 0.72f, 0.42f, 0.80f), pill, font, 20);
+            AddHoldEvents(gasBtn.gameObject, () => _touchGas = 1f, () => _touchGas = 0f, gasBtn);
             RegisterMovable("Btn_Gas", gasBtn);
 
-            var brakeBtn = CreateActionButton("Btn_Brake", _vehiclePanel.transform, new Vector2(1f, 0f), new Vector2(-248f, 100f), new Vector2(104f, 92f), "BRAKE", Palette.ButtonDanger);
-            AddHoldEvents(brakeBtn.gameObject, () => _touchBrake = 1f, () => _touchBrake = 0f);
+            var brakeBtn = CreateGlassPillBtn("Btn_Brake", _vehiclePanel.transform, new Vector2(1f, 0f), new Vector2(-244f, 106f), new Vector2(104f, 96f), "BRAKE\n▼", new Color(0.80f, 0.22f, 0.19f, 0.80f), pill, font, 16);
+            AddHoldEvents(brakeBtn.gameObject, () => _touchBrake = 1f, () => _touchBrake = 0f, brakeBtn);
             RegisterMovable("Btn_Brake", brakeBtn);
 
-            var tiltBtn = CreateActionButton("Btn_Tilt", _vehiclePanel.transform, new Vector2(0.5f, 0f), new Vector2(0f, 52f), new Vector2(142f, 44f), UseTiltSteering ? "TILT: ON" : "TILT: OFF", Palette.PanelLight);
+            var hornBtn = CreateGlassCircleBtn("Btn_Horn", _vehiclePanel.transform, new Vector2(1f, 0f), new Vector2(-356f, 98f), 74f, "HORN", new Color(0.96f, 0.65f, 0.14f, 0.76f), circleSolid, font, 14);
+            hornBtn.GetComponent<Button>().onClick.AddListener(() => AudioManager.Instance?.PlayHorn());
+            RegisterMovable("Btn_Horn", hornBtn);
+
+            var tiltBtn = CreateGlassPillBtn("Btn_Tilt", _vehiclePanel.transform, new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(138f, 42f), UseTiltSteering ? "TILT ON" : "TILT OFF", new Color(0.12f, 0.15f, 0.22f, 0.76f), pill, font, 14);
             _tiltLabel = tiltBtn.GetComponentInChildren<Text>();
             tiltBtn.GetComponent<Button>().onClick.AddListener(ToggleTiltSteering);
             _vehiclePanel.SetActive(false);
 
-            // Shared context buttons
-            var camBtn = CreateActionButton("Btn_Cam", root, new Vector2(1f, 0f), new Vector2(-105f, 255f), new Vector2(96f, 64f), "1P / 3P", Palette.PanelLight);
-            camBtn.GetComponent<Button>().onClick.AddListener(() => _camToggleQueued = true);
+            // --- SHARED CONTEXT BUTTONS ---
+            var camBtn = CreateGlassPillBtn("Btn_Cam", root, new Vector2(1f, 0f), new Vector2(-106f, 266f), new Vector2(96f, 52f), "1P / 3P", new Color(0.12f, 0.15f, 0.22f, 0.78f), pill, font, 15);
+            camBtn.GetComponent<Button>().onClick.AddListener(() => { AudioManager.Instance?.PlayClick(); _camToggleQueued = true; });
             RegisterMovable("Btn_Cam", camBtn);
 
-            var enterBtn = CreateActionButton("Btn_EnterExit", root, new Vector2(1f, 0f), new Vector2(-235f, 240f), new Vector2(138f, 68f), "DRIVE", Palette.AccentMarigold);
+            var enterBtn = CreateGlassPillBtn("Btn_EnterExit", root, new Vector2(1f, 0f), new Vector2(-232f, 250f), new Vector2(128f, 60f), "DRIVE", new Color(0.96f, 0.65f, 0.14f, 0.88f), pill, font, 18);
             _enterExitBtn = enterBtn.gameObject;
             _enterExitLabel = enterBtn.GetComponentInChildren<Text>();
-            enterBtn.GetComponent<Button>().onClick.AddListener(() => _enterExitQueued = true);
+            enterBtn.GetComponent<Button>().onClick.AddListener(() => { AudioManager.Instance?.PlayClick(); _enterExitQueued = true; });
             RegisterMovable("Btn_EnterExit", enterBtn);
             _enterExitBtn.SetActive(false);
 
-            // Layout adjust toggle (top-right secondary utility)
-            var layoutBtn = CreateActionButton("Btn_Layout", root, new Vector2(1f, 1f), new Vector2(-88f, -110f), new Vector2(108f, 42f), "LAYOUT", Palette.PanelLight);
+            var uprightBtn = CreateGlassPillBtn("Btn_Upright", root, new Vector2(0.5f, 0f), new Vector2(0f, 152f), new Vector2(170f, 48f), "FIX VEHICLE", new Color(0.20f, 0.56f, 0.88f, 0.88f), pill, font, 15);
+            _uprightBtn = uprightBtn.gameObject;
+            uprightBtn.GetComponent<Button>().onClick.AddListener(() =>
+            {
+                AudioManager.Instance?.PlayClick();
+                if (_player != null && _player.NearbyVehicle != null) _player.NearbyVehicle.Upright();
+            });
+            _uprightBtn.SetActive(false);
+
+            var layoutBtn = CreateGlassPillBtn("Btn_Layout", root, new Vector2(1f, 1f), new Vector2(-80f, -108f), new Vector2(102f, 36f), "LAYOUT", new Color(0.12f, 0.15f, 0.22f, 0.72f), pill, font, 13);
             _layoutLabel = layoutBtn.GetComponentInChildren<Text>();
             layoutBtn.GetComponent<Button>().onClick.AddListener(ToggleLayoutEditMode);
         }
@@ -179,11 +195,12 @@ namespace HomeTownStory.InputSystemBridge
         private void RegisterMovable(string id, RectTransform rt)
         {
             _movableButtons[id] = rt;
-            rt.anchoredPosition += SaveManager.GetTouchOffset(id);
+            Vector2 saved = SaveManager.GetTouchOffset(id);
             var dragger = rt.gameObject.AddComponent<LayoutButtonDragger>();
             dragger.buttonId = id;
             dragger.owner = this;
-            dragger.basePosition = rt.anchoredPosition - SaveManager.GetTouchOffset(id);
+            dragger.basePosition = rt.anchoredPosition;
+            rt.anchoredPosition += saved;
         }
 
         private void Update()
@@ -197,17 +214,25 @@ namespace HomeTownStory.InputSystemBridge
                 bool show = inVehicle || (_player != null && _player.NearbyVehicle != null);
                 _enterExitBtn.SetActive(show);
                 if (show && _enterExitLabel != null)
-                    _enterExitLabel.text = inVehicle ? "EXIT" : (_player.NearbyVehicle != null ? "RIDE" : "DRIVE");
+                {
+                    if (inVehicle) _enterExitLabel.text = "EXIT";
+                    else _enterExitLabel.text = _player.NearbyVehicle.hidesDriverInsideCabin ? "DRIVE" : "RIDE";
+                }
             }
 
-            // Aggregate touch + Editor keyboard/mouse fallback
+            if (_uprightBtn != null)
+            {
+                bool tumbled = _player != null && _player.NearbyVehicle != null && _player.NearbyVehicle.IsTumbled;
+                _uprightBtn.SetActive(tumbled);
+            }
+
             Vector2 move = _touchMove;
             Vector2 look = _touchLookBuffer;
             _touchLookBuffer = Vector2.zero;
 
             float steer = _touchRight - _touchLeft;
             if (UseTiltSteering && inVehicle)
-                steer = Mathf.Clamp(ReadTiltX() * 2.1f, -1f, 1f);
+                steer = Mathf.Clamp(ReadTiltX() * 2.2f, -1f, 1f);
 
             float throttle = _touchGas - _touchBrake;
 
@@ -230,6 +255,7 @@ namespace HomeTownStory.InputSystemBridge
                 IsJumpingHeld = kb.spaceKey.isPressed || IsJumpingHeld;
                 if (kb.eKey.wasPressedThisFrame) _enterExitQueued = true;
                 if (kb.cKey.wasPressedThisFrame) _camToggleQueued = true;
+                if (kb.hKey.wasPressedThisFrame && inVehicle) AudioManager.Instance?.PlayHorn();
             }
             var mouse = Mouse.current;
             if (mouse != null && mouse.rightButton.isPressed)
@@ -276,72 +302,92 @@ namespace HomeTownStory.InputSystemBridge
             var go = new GameObject(name);
             var rt = go.AddComponent<RectTransform>();
             rt.SetParent(parent, false);
-            rt.anchorMin = anchorMin;
-            rt.anchorMax = anchorMax;
-            rt.offsetMin = offsetMin;
-            rt.offsetMax = offsetMax;
+            rt.anchorMin = anchorMin; rt.anchorMax = anchorMax;
+            rt.offsetMin = offsetMin; rt.offsetMax = offsetMax;
             return rt;
         }
 
-        private RectTransform CreateCircleButton(string name, Transform parent, Vector2 anchor, Vector2 pos, float size, Color color)
+        private RectTransform CreateCircle(string name, Transform parent, Vector2 anchor, Vector2 pos, float size, Color color, Sprite spr)
         {
             var go = new GameObject(name);
             var rt = go.AddComponent<RectTransform>();
             rt.SetParent(parent, false);
-            rt.anchorMin = anchor;
-            rt.anchorMax = anchor;
+            rt.anchorMin = anchor; rt.anchorMax = anchor;
             rt.anchoredPosition = pos;
             rt.sizeDelta = new Vector2(size, size);
             var img = go.AddComponent<Image>();
+            img.sprite = spr;
             img.color = color;
             return rt;
         }
 
-        private RectTransform CreateActionButton(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string label, Color bg)
+        private RectTransform CreateGlassCircleBtn(string name, Transform parent, Vector2 anchor, Vector2 pos, float size, string label, Color bg, Sprite spr, Font font, int fontSize = 18)
+        {
+            var rt = CreateCircle(name, parent, anchor, pos, size, bg, spr);
+            rt.gameObject.AddComponent<Button>();
+            AddLabel(rt, label, font, fontSize);
+            return rt;
+        }
+
+        private RectTransform CreateGlassPillBtn(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string label, Color bg, Sprite spr, Font font, int fontSize = 16)
         {
             var go = new GameObject(name);
             var rt = go.AddComponent<RectTransform>();
             rt.SetParent(parent, false);
-            rt.anchorMin = anchor;
-            rt.anchorMax = anchor;
+            rt.anchorMin = anchor; rt.anchorMax = anchor;
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
-
             var img = go.AddComponent<Image>();
+            img.sprite = spr;
+            img.type = Image.Type.Sliced;
             img.color = bg;
             go.AddComponent<Button>();
+            AddLabel(rt, label, font, fontSize);
+            return rt;
+        }
 
+        private void AddLabel(RectTransform parent, string label, Font font, int fontSize)
+        {
             var txtGo = new GameObject("Label");
             var trt = txtGo.AddComponent<RectTransform>();
-            trt.SetParent(rt, false);
-            trt.anchorMin = Vector2.zero;
-            trt.anchorMax = Vector2.one;
-            trt.offsetMin = Vector2.zero;
-            trt.offsetMax = Vector2.zero;
-
+            trt.SetParent(parent, false);
+            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+            trt.offsetMin = Vector2.zero; trt.offsetMax = Vector2.zero;
             var txt = txtGo.AddComponent<Text>();
             txt.text = label;
             txt.alignment = TextAnchor.MiddleCenter;
             txt.color = Palette.TextPrimary;
-            txt.fontSize = 20;
+            txt.fontSize = fontSize;
             txt.fontStyle = FontStyle.Bold;
-            txt.font = Palette.GetUIFont();
-            return rt;
+            txt.font = font;
         }
 
-        private void AddHoldEvents(GameObject go, System.Action onDown, System.Action onUp)
+        private void AddHoldEvents(GameObject go, System.Action onDown, System.Action onUp, RectTransform bounceTarget)
         {
             var trigger = go.AddComponent<EventTrigger>();
             var down = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
-            down.callback.AddListener(_ => { if (!IsEditLayoutMode) onDown?.Invoke(); });
+            down.callback.AddListener(_ =>
+            {
+                if (IsEditLayoutMode) return;
+                if (bounceTarget != null) bounceTarget.localScale = Vector3.one * 0.90f;
+                onDown?.Invoke();
+            });
             trigger.triggers.Add(down);
 
             var up = new EventTrigger.Entry { eventID = EventTriggerType.PointerUp };
-            up.callback.AddListener(_ => onUp?.Invoke());
+            up.callback.AddListener(_ =>
+            {
+                if (bounceTarget != null) bounceTarget.localScale = Vector3.one;
+                onUp?.Invoke();
+            });
             trigger.triggers.Add(up);
 
             var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-            exit.callback.AddListener(_ => onUp?.Invoke());
+            exit.callback.AddListener(_ =>
+            {
+                if (bounceTarget != null) bounceTarget.localScale = Vector3.one;
+                onUp?.Invoke();
+            });
             trigger.triggers.Add(exit);
         }
     }
@@ -353,9 +399,7 @@ namespace HomeTownStory.InputSystemBridge
         public event System.Action<Vector2> OnValueChanged;
 
         private RectTransform _bg;
-
         private void Awake() => _bg = GetComponent<RectTransform>();
-
         public void OnPointerDown(PointerEventData eventData) => OnDrag(eventData);
 
         public void OnDrag(PointerEventData eventData)

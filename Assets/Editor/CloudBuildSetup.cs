@@ -39,6 +39,7 @@ namespace HomeTownStory.EditorTools
             EnsureFolder("Assets/Resources", "BaseMaterials");
 
             EnsureAndroidPlayerSettings();
+            EnsureAndroidAppIcon();
             EnsureUrpPipelineAsset();
             EnsureIncludedShadersAndBaseMaterials();
             TownPackRegistry registry = TownPackCreatorWindow.CreateKushalgarhPhase1PackStatic();
@@ -65,6 +66,8 @@ namespace HomeTownStory.EditorTools
         {
             PlayerSettings.companyName = "HomeTownStory";
             PlayerSettings.productName = "HomeTown Story";
+            PlayerSettings.bundleVersion = "0.2.0";
+            PlayerSettings.Android.bundleVersionCode = 2;
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.hometownstory.game");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.allowedAutorotateToPortrait = false;
@@ -75,6 +78,47 @@ namespace HomeTownStory.EditorTools
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
             PlayerSettings.colorSpace = ColorSpace.Linear;
+        }
+
+        private static void EnsureAndroidAppIcon()
+        {
+            const string iconPath = "Assets/Icons/app_icon.png";
+            var importer = AssetImporter.GetAtPath(iconPath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.maxTextureSize = 512;
+                importer.SaveAndReimport();
+            }
+
+            var iconTex = AssetDatabase.LoadAssetAtPath<Texture2D>(iconPath);
+            if (iconTex == null)
+            {
+                Debug.LogWarning($"[CloudBuildSetup] App icon not found at {iconPath}");
+                return;
+            }
+
+            // Set as Default Icon (fallback for every launcher slot)
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { iconTex }, IconKind.Any);
+
+            // Set all Android icon kinds (Legacy, Round, Adaptive)
+            var target = UnityEditor.Build.NamedBuildTarget.Android;
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(target))
+            {
+                var slots = PlayerSettings.GetPlatformIcons(target, kind);
+                if (slots == null || slots.Length == 0) continue;
+                foreach (var slot in slots)
+                {
+                    if (slot.maxLayerCount >= 2)
+                        slot.SetTextures(iconTex, iconTex);
+                    else
+                        slot.SetTextures(iconTex);
+                }
+                PlayerSettings.SetPlatformIcons(target, kind, slots);
+            }
+            Debug.Log($"[CloudBuildSetup] Assigned Android App Icon from {iconPath} (Default + Android Legacy/Round/Adaptive)");
         }
 
         private static void EnsureUrpPipelineAsset()

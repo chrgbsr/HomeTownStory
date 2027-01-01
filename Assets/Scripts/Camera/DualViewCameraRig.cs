@@ -41,7 +41,7 @@ namespace HomeTownStory.CameraRig
             _cam = GetComponent<Camera>();
             if (_cam == null) _cam = gameObject.AddComponent<Camera>();
             _cam.nearClipPlane = 0.15f;
-            _cam.farClipPlane = 260f;
+            _cam.farClipPlane = 1200f;
             _cam.fieldOfView = 58f;
         }
 

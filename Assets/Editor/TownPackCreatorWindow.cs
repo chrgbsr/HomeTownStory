@@ -196,7 +196,7 @@ namespace HomeTownStory.EditorTools
             pack.bundledInBaseInstall = true;
             pack.addressablePackKey = "town_pack_kushalgarh";
             pack.osmAttribution = "Map data © OpenStreetMap contributors (Kushalgarh 23.199°N, 74.452°E)";
-            pack.groundSizeXZ = new Vector2(220f, 220f);
+            pack.groundSizeXZ = new Vector2(10000f, 10000f); // 5 km radius
             pack.playerSpawnPosition = new Vector3(0f, 1.2f, -14f);
             pack.playerSpawnYaw = 0f;
 
@@ -205,35 +205,36 @@ namespace HomeTownStory.EditorTools
                 roadName = "Station-Market Road",
                 width = 9.5f,
                 isMainRoad = true,
-                pointsXZ = new List<Vector2> { new Vector2(-80, 0), new Vector2(0, 0), new Vector2(80, 0) }
+                pointsXZ = new List<Vector2> { new Vector2(-120, 0), new Vector2(0, 0), new Vector2(120, 0) }
             });
             pack.roads.Add(new TownRoadSegment
             {
                 roadName = "Bus Stand Avenue",
                 width = 8.5f,
                 isMainRoad = true,
-                pointsXZ = new List<Vector2> { new Vector2(0, -75), new Vector2(0, 0), new Vector2(0, 75) }
+                pointsXZ = new List<Vector2> { new Vector2(0, -120), new Vector2(0, 0), new Vector2(0, 120) }
             });
             pack.roads.Add(new TownRoadSegment
             {
                 roadName = "Fort Lane",
                 width = 6.5f,
                 isMainRoad = false,
-                pointsXZ = new List<Vector2> { new Vector2(-42, -55), new Vector2(-42, 42), new Vector2(42, 42) }
+                pointsXZ = new List<Vector2> { new Vector2(-60, -70), new Vector2(-60, 62), new Vector2(60, 62) }
             });
 
-            pack.buildings.Add(BStatic("safehouse", "Shreenath Computers", BuildingCategory.Safehouse, -14, -14, 10, 8, 5.2f, 0, true));
-            pack.buildings.Add(BStatic("bus_stand", "Bus Stand", BuildingCategory.BusStand, 20, -24, 18, 10, 5.0f, 4, false));
-            pack.buildings.Add(BStatic("market_1", "Main Bazaar", BuildingCategory.Market, 22, 16, 16, 9, 5.5f, 1, false));
-            pack.buildings.Add(BStatic("fort", "Old Fort", BuildingCategory.Fort, -48, 30, 22, 18, 8.5f, 2, false));
-            pack.buildings.Add(BStatic("school", "Town School", BuildingCategory.School, 46, -18, 18, 10, 5.8f, 0, false));
-            pack.buildings.Add(BStatic("hospital", "Hospital", BuildingCategory.Hospital, 44, 24, 14, 10, 6.2f, 0, true));
-            pack.buildings.Add(BStatic("police", "Police Station", BuildingCategory.PoliceStation, -20, 20, 13, 9, 5.5f, 5, true));
-            pack.buildings.Add(BStatic("garage", "Town Garage", BuildingCategory.Garage, -32, -22, 12, 9, 4.8f, 2, true));
-            pack.buildings.Add(BStatic("clothing", "Clothing Store", BuildingCategory.ClothingStore, 14, -10, 9, 7, 4.6f, 3, true));
-            pack.buildings.Add(BStatic("weapon_shop", "Gear & Arms", BuildingCategory.WeaponShop, -26, 2, 9, 7, 4.5f, 1, true));
-            pack.buildings.Add(BStatic("house_1", "Corner House", BuildingCategory.House, 12, 34, 9, 8, 4.6f, 0, true));
-            pack.buildings.Add(BStatic("house_2", "Sandstone Home", BuildingCategory.House, -10, -34, 10, 8, 5.0f, 2, false));
+            // Placed cleanly inside road blocks (plus TownWorldBuilder auto-clears against ALL 113 OSM roads!)
+            pack.buildings.Add(BStatic("safehouse", "Shreenath Computers", BuildingCategory.Safehouse, -22, -20, 11, 8, 5.2f, 0, true));
+            pack.buildings.Add(BStatic("bus_stand", "Bus Stand", BuildingCategory.BusStand, 28, -28, 18, 10, 5.2f, 4, false));
+            pack.buildings.Add(BStatic("market_1", "Main Bazaar", BuildingCategory.Market, 28, 22, 16, 10, 5.6f, 1, false));
+            pack.buildings.Add(BStatic("fort", "Old Fort", BuildingCategory.Fort, -88, 34, 22, 18, 9.0f, 2, false));
+            pack.buildings.Add(BStatic("school", "Town School", BuildingCategory.School, 58, -26, 18, 10, 5.8f, 0, false));
+            pack.buildings.Add(BStatic("hospital", "Hospital", BuildingCategory.Hospital, 56, 28, 14, 10, 6.2f, 0, true));
+            pack.buildings.Add(BStatic("police", "Police Station", BuildingCategory.PoliceStation, -26, 26, 13, 9, 5.5f, 5, true));
+            pack.buildings.Add(BStatic("garage", "Town Garage", BuildingCategory.Garage, -42, -26, 12, 9, 4.8f, 2, true));
+            pack.buildings.Add(BStatic("clothing", "Clothing Store", BuildingCategory.ClothingStore, 24, -14, 10, 7, 4.6f, 3, true));
+            pack.buildings.Add(BStatic("weapon_shop", "Gear & Arms", BuildingCategory.WeaponShop, -38, 14, 10, 7, 4.6f, 1, true));
+            pack.buildings.Add(BStatic("house_1", "Corner House", BuildingCategory.House, 22, 44, 10, 8, 4.8f, 0, true));
+            pack.buildings.Add(BStatic("house_2", "Sandstone Home", BuildingCategory.House, -22, -44, 10, 8, 5.0f, 2, false));
 
             pack.waterBodies.Add(new TownWaterBodySpec
             {

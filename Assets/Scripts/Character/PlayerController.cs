@@ -51,6 +51,9 @@ namespace HomeTownStory.Character
         private float _squashTimer;
         private bool _wasGrounded = true;
         private float _idleTime;
+        private float _stepSfxTimer;
+        private float _stunTimer;
+        private Vector3 _ejectVelocity;
 
         private void Awake()
         {
@@ -107,12 +110,32 @@ namespace HomeTownStory.Character
         {
             UpdateNearbyVehicle();
 
+            // Knocked-off-vehicle tumble/recovery state
+            if (_stunTimer > 0f)
+            {
+                _stunTimer -= Time.deltaTime;
+                _ejectVelocity.y += gravity * Time.deltaTime;
+                _controller.Move(_ejectVelocity * Time.deltaTime);
+                if (_controller.isGrounded)
+                {
+                    _ejectVelocity.x *= 0.85f;
+                    _ejectVelocity.z *= 0.85f;
+                }
+                if (CharacterVisual?.VisualRoot != null)
+                    CharacterVisual.VisualRoot.localRotation = Quaternion.Euler(82f, 0f, 0f);
+                if (_stunTimer <= 0f && CharacterVisual?.VisualRoot != null)
+                    CharacterVisual.VisualRoot.localRotation = Quaternion.identity;
+                return;
+            }
+
             if (IsInVehicle)
             {
                 if (TouchControlsUI.ConsumeEnterExitPressed())
                     ExitVehicle();
                 return;
             }
+
+            AudioManager.Instance?.UpdateEngine(false, false, 0f);
 
             if (TouchControlsUI.ConsumeEnterExitPressed() && NearbyVehicle != null)
             {
@@ -151,7 +174,11 @@ namespace HomeTownStory.Character
             {
                 _coyoteTimer = 0.14f;
                 if (_velocity.y < 0f) _velocity.y = -2f;
-                if (!_wasGrounded) _squashTimer = 0.12f;
+                if (!_wasGrounded)
+                {
+                    _squashTimer = 0.12f;
+                    AudioManager.Instance?.PlayLand();
+                }
             }
             else
             {
@@ -178,8 +205,20 @@ namespace HomeTownStory.Character
                     _velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
                     _jumpBufferTimer = 0f;
                     _coyoteTimer = 0f;
+                    AudioManager.Instance?.PlayJump();
                 }
                 _velocity.y += gravity * Time.deltaTime;
+            }
+
+            // Footstep SFX cadence
+            if (_controller.isGrounded && moveDir.sqrMagnitude > 0.08f)
+            {
+                _stepSfxTimer -= Time.deltaTime;
+                if (_stepSfxTimer <= 0f)
+                {
+                    AudioManager.Instance?.PlayFootstep();
+                    _stepSfxTimer = sprinting ? 0.28f : 0.42f;
+                }
             }
 
             Vector3 horizontal = moveDir * speed;
@@ -295,6 +334,25 @@ namespace HomeTownStory.Character
             transform.SetParent(vehicle.SeatMount != null ? vehicle.SeatMount : vehicle.transform, false);
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
+
+            // Hide player mesh inside enclosed car cabin; straddle nicely on bike saddle!
+            if (CharacterVisual != null && CharacterVisual.VisualRoot != null)
+            {
+                if (vehicle.hidesDriverInsideCabin)
+                {
+                    CharacterVisual.VisualRoot.gameObject.SetActive(false);
+                }
+                else
+                {
+                    CharacterVisual.VisualRoot.gameObject.SetActive(true);
+                    CharacterVisual.VisualRoot.localRotation = Quaternion.Euler(14f, 0f, 0f);
+                    if (CharacterVisual.LeftLegPivot != null) CharacterVisual.LeftLegPivot.localRotation = Quaternion.Euler(-48f, -18f, 18f);
+                    if (CharacterVisual.RightLegPivot != null) CharacterVisual.RightLegPivot.localRotation = Quaternion.Euler(-48f, 18f, -18f);
+                    if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-58f, 0f, 8f);
+                    if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-58f, 0f, -8f);
+                    if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(12f, 0f, 0f);
+                }
+            }
             vehicle.SetDriver(this);
         }
 
@@ -304,10 +362,46 @@ namespace HomeTownStory.Character
             var v = CurrentVehicle;
             v.SetDriver(null);
             transform.SetParent(null, true);
+            if (CharacterVisual != null && CharacterVisual.VisualRoot != null)
+            {
+                CharacterVisual.VisualRoot.gameObject.SetActive(true);
+                CharacterVisual.VisualRoot.localRotation = Quaternion.identity;
+            }
             Vector3 exitPos = v.transform.position - v.transform.right * 2.2f + Vector3.up * 0.6f;
             CurrentVehicle = null;
             Teleport(exitPos, v.transform.eulerAngles.y);
             _controller.enabled = true;
+            AudioManager.Instance?.UpdateEngine(false, false, 0f);
+        }
+
+        public void KnockOffVehicle(Vector3 launchVelocity, float damage)
+        {
+            if (CurrentVehicle != null)
+            {
+                var v = CurrentVehicle;
+                v.SetDriver(null);
+                transform.SetParent(null, true);
+                CurrentVehicle = null;
+            }
+            if (CharacterVisual != null && CharacterVisual.VisualRoot != null)
+            {
+                CharacterVisual.VisualRoot.gameObject.SetActive(true);
+                CharacterVisual.VisualRoot.localRotation = Quaternion.Euler(82f, 0f, 0f);
+            }
+            _controller.enabled = true;
+            _ejectVelocity = launchVelocity;
+            _stunTimer = 1.45f;
+            AudioManager.Instance?.UpdateEngine(false, false, 0f);
+
+            // Absorb damage with armour first
+            float rem = damage;
+            if (armour > 0f)
+            {
+                float absorbed = Mathf.Min(armour, rem * 0.6f);
+                armour = Mathf.Max(0f, armour - absorbed);
+                rem -= absorbed;
+            }
+            health = Mathf.Max(5f, health - rem);
         }
 
         private void OnTriggerEnter(Collider other)

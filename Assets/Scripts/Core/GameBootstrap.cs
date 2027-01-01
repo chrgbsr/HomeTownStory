@@ -42,6 +42,7 @@ namespace HomeTownStory.Core
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
             SaveManager.Load();
+            AudioManager.EnsureInstance();
             GraphicsQualityManager.Apply((GraphicsTier)Mathf.Clamp(SaveManager.Data.graphicsQuality, 0, 2), false);
 
             _loader = gameObject.AddComponent<TownPackLoader>();
@@ -167,7 +168,7 @@ namespace HomeTownStory.Core
         private void OpenCustomizationInGame()
         {
             SetGameplayActive(false);
-            CharacterCustomizationUI.Show(SaveManager.Data.character, OnCharacterConfirmed);
+            CharacterCustomizationUI.Show(SaveManager.Data.character, OnCharacterConfirmed, false);
         }
 
         private void SetGameplayActive(bool active)

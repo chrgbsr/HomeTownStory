@@ -1,17 +1,38 @@
+using System;
 using System.Collections.Generic;
 using HomeTownStory.Core;
 using UnityEngine;
 
 namespace HomeTownStory.TownSystem
 {
+    [Serializable] class OsmPointJson { public float x; public float y; }
+    [Serializable] class OsmRoadJson { public string roadName; public float width; public bool isMainRoad; public List<OsmPointJson> points; }
+    [Serializable] class OsmPlaceJson { public string name; public string kind; public float x; public float z; }
+    [Serializable] class OsmWaterJson { public string name; public float cx; public float cz; public float sx; public float sz; }
+    [Serializable] class OsmTown5KmJson
+    {
+        public string townName;
+        public float radiusMeters;
+        public List<OsmRoadJson> roads;
+        public List<OsmPlaceJson> places;
+        public List<OsmWaterJson> water;
+    }
+
     /// <summary>
-    /// Procedurally constructs the blocky voxel/low-poly town geometry from any TownPackData.
-    /// Zero hard-coded town names or positions; uses shared Palette materials for Android performance.
+    /// Constructs a gorgeous golden-hour voxel/low-poly town up to 5 km radius (10 km x 10 km).
+    /// - Loads real OpenStreetMap 5 km road/water/village data if present in Resources/TownData
+    /// - GUARANTEES zero buildings overlap ANY road (segment clearance check!)
+    /// - Smooth flat road overlays (NO blocking curb lip colliders) so bikes/cars never snag off-road!
+    /// - Tileable procedural textures + streetlights, canopies, rooftop water tanks, distant hills
     /// </summary>
     public class TownWorldBuilder : MonoBehaviour
     {
+        public List<TownRoadSegment> AllRenderedRoads { get; private set; } = new List<TownRoadSegment>();
+        public List<TownBuildingSpec> AllPlacedBuildings { get; private set; } = new List<TownBuildingSpec>();
+        public float WorldRadiusMeters { get; private set; } = 5000f;
+
         private Transform _worldRoot;
-        private readonly Dictionary<Color, Material> _matCache = new Dictionary<Color, Material>();
+        private readonly Dictionary<string, Material> _matCache = new Dictionary<string, Material>();
 
         public Transform BuildWorld(TownPackData pack)
         {
@@ -21,37 +42,107 @@ namespace HomeTownStory.TownSystem
             _worldRoot = new GameObject($"TownWorld_{pack.townId}").transform;
             _worldRoot.SetParent(transform, false);
 
-            SetupLightingAndSky();
-            BuildGround(pack);
-            BuildRoads(pack);
-            BuildWaterBodies(pack);
-            BuildBuildings(pack);
-            BuildTrees(pack);
+            AllRenderedRoads.Clear();
+            AllPlacedBuildings.Clear();
+
+            // Merge base pack roads with real 5km OSM dataset when available
+            AllRenderedRoads.AddRange(pack.roads);
+            var extraWater = new List<TownWaterBodySpec>();
+            var places = new List<OsmPlaceJson>();
+            TryLoad5KmOsmData(pack.townId, AllRenderedRoads, extraWater, places);
+
+            WorldRadiusMeters = 5000f;
+
+            SetupGoldenHourLighting();
+            BuildContinuousGround(WorldRadiusMeters);
+            BuildRoadsFlat(AllRenderedRoads);
+            BuildWaterBodies(pack.waterBodies, extraWater);
+            BuildClearedBuildings(pack.buildings, AllRenderedRoads);
+            BuildVillageMarkers(places);
+            BuildDistantHills(WorldRadiusMeters);
+            BuildTreesCleared(pack.trees, AllRenderedRoads, AllPlacedBuildings);
 
             return _worldRoot;
         }
 
-        private Material GetMat(Color color, float smoothness = 0.12f, bool emissive = false)
+        private void TryLoad5KmOsmData(string townId, List<TownRoadSegment> roadsOut, List<TownWaterBodySpec> waterOut, List<OsmPlaceJson> placesOut)
         {
-            if (!emissive && _matCache.TryGetValue(color, out Material existing))
-                return existing;
+            var ta = Resources.Load<TextAsset>($"TownData/{townId}_5km_unity");
+            if (ta == null || string.IsNullOrWhiteSpace(ta.text)) return;
+
+            try
+            {
+                var data = JsonUtility.FromJson<OsmTown5KmJson>(ta.text);
+                if (data == null) return;
+
+                if (data.roads != null)
+                {
+                    foreach (var r in data.roads)
+                    {
+                        if (r.points == null || r.points.Count < 2) continue;
+                        var seg = new TownRoadSegment
+                        {
+                            roadName = string.IsNullOrEmpty(r.roadName) ? "Road" : r.roadName,
+                            width = Mathf.Clamp(r.width, 5.5f, 13f),
+                            isMainRoad = r.isMainRoad,
+                            pointsXZ = new List<Vector2>()
+                        };
+                        foreach (var p in r.points)
+                            seg.pointsXZ.Add(new Vector2(p.x, p.y));
+                        roadsOut.Add(seg);
+                    }
+                }
+
+                if (data.water != null)
+                {
+                    foreach (var w in data.water)
+                    {
+                        waterOut.Add(new TownWaterBodySpec
+                        {
+                            name = w.name,
+                            centerXZ = new Vector2(w.cx, w.cz),
+                            fallbackSizeXZ = new Vector2(Mathf.Clamp(w.sx, 16f, 260f), Mathf.Clamp(w.sz, 16f, 260f))
+                        });
+                    }
+                }
+
+                if (data.places != null)
+                    placesOut.AddRange(data.places);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[TownWorldBuilder] Could not parse 5km OSM data: {ex.Message}");
+            }
+        }
+
+        private Material GetSolidMat(string key, Color color, float smoothness = 0.14f, bool emissive = false)
+        {
+            if (_matCache.TryGetValue(key, out var existing)) return existing;
             var mat = Palette.CreateMaterial(color, smoothness, 0f, emissive);
-            if (!emissive) _matCache[color] = mat;
+            _matCache[key] = mat;
             return mat;
         }
 
-        private void SetupLightingAndSky()
+        private Material GetTexturedMat(string key, Color tint, Texture2D tex, Vector2 tiling, float smoothness = 0.12f)
+        {
+            if (_matCache.TryGetValue(key, out var existing)) return existing;
+            var mat = Palette.CreateTexturedMaterial(tint, tex, tiling, smoothness);
+            _matCache[key] = mat;
+            return mat;
+        }
+
+        private void SetupGoldenHourLighting()
         {
             RenderSettings.skybox = Palette.CreateSkyMaterial();
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Palette.SkyTop * 0.85f;
-            RenderSettings.ambientEquatorColor = Palette.SkyHorizon * 0.8f;
-            RenderSettings.ambientGroundColor = Palette.ShadowSlate * 0.65f;
+            RenderSettings.ambientSkyColor = Palette.SkyTop * 0.72f;
+            RenderSettings.ambientEquatorColor = Palette.SkyHorizon * 0.90f;
+            RenderSettings.ambientGroundColor = Palette.ShadowSlate * 0.58f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = Palette.SkyHorizon;
-            RenderSettings.fogStartDistance = 65f;
-            RenderSettings.fogEndDistance = 180f;
+            RenderSettings.fogStartDistance = 140f;
+            RenderSettings.fogEndDistance = 950f;
 
             var sunGo = GameObject.Find("SunLight_Directional");
             if (sunGo == null)
@@ -59,55 +150,59 @@ namespace HomeTownStory.TownSystem
                 sunGo = new GameObject("SunLight_Directional");
                 var light = sunGo.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.color = Palette.SunWarm;
-                light.intensity = 1.35f;
-                light.shadows = LightShadows.Soft;
-                sunGo.transform.rotation = Quaternion.Euler(42f, -35f, 0f);
             }
+            var sun = sunGo.GetComponent<Light>();
+            sun.color = Palette.SunWarm;
+            sun.intensity = 1.48f;
+            sun.shadows = LightShadows.Soft;
+            sunGo.transform.rotation = Quaternion.Euler(28f, -42f, 0f);
         }
 
-        private void BuildGround(TownPackData pack)
+        private void BuildContinuousGround(float radiusMeters)
         {
-            float sx = Mathf.Max(80f, pack.groundSizeXZ.x);
-            float sz = Mathf.Max(80f, pack.groundSizeXZ.y);
-
+            float size = radiusMeters * 2f; // 10,000m x 10,000m (5 km radius)
             var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ground.name = "Ground_Base";
             ground.transform.SetParent(_worldRoot, false);
             ground.transform.position = new Vector3(0f, -0.5f, 0f);
-            ground.transform.localScale = new Vector3(sx, 1f, sz);
-            ground.GetComponent<Renderer>().sharedMaterial = GetMat(Palette.GroundDust, 0.05f);
+            ground.transform.localScale = new Vector3(size, 1f, size);
+            ground.GetComponent<Renderer>().sharedMaterial = GetTexturedMat(
+                "ground", Palette.GroundDust, ProceduralVisuals.GetGroundTexture(), new Vector2(850f, 850f), 0.06f);
             ground.isStatic = true;
 
-            // Subtle grass courtyard pads near town edge for colour break
-            for (int i = 0; i < 4; i++)
+            // Central park / grass courtyard pads (no colliders so completely flat & smooth)
+            Material grassMat = GetTexturedMat("grass", Palette.GrassPatch, ProceduralVisuals.GetGrassTexture(), new Vector2(8f, 8f), 0.05f);
+            Vector2[] parkSpots = { new Vector2(-62, -62), new Vector2(64, -64), new Vector2(66, 62), new Vector2(-68, 66) };
+            for (int i = 0; i < parkSpots.Length; i++)
             {
-                var patch = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                patch.name = $"GrassPatch_{i}";
-                patch.transform.SetParent(_worldRoot, false);
-                float ox = (i % 2 == 0 ? -1f : 1f) * (sx * 0.28f);
-                float oz = (i < 2 ? -1f : 1f) * (sz * 0.28f);
-                patch.transform.position = new Vector3(ox, 0.01f, oz);
-                patch.transform.localScale = new Vector3(26f, 0.04f, 22f);
-                patch.GetComponent<Renderer>().sharedMaterial = GetMat(Palette.GrassPatch, 0.05f);
-                Destroy(patch.GetComponent<Collider>());
-                patch.isStatic = true;
+                var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                p.name = $"ParkGrass_{i}";
+                p.transform.SetParent(_worldRoot, false);
+                p.transform.position = new Vector3(parkSpots[i].x, 0.005f, parkSpots[i].y);
+                p.transform.localScale = new Vector3(30f, 0.01f, 24f);
+                p.GetComponent<Renderer>().sharedMaterial = grassMat;
+                Destroy(p.GetComponent<Collider>());
+                p.isStatic = true;
             }
         }
 
-        private void BuildRoads(TownPackData pack)
+        private void BuildRoadsFlat(List<TownRoadSegment> roads)
         {
             var roadsParent = new GameObject("Roads").transform;
             roadsParent.SetParent(_worldRoot, false);
 
-            Material asphaltMat = GetMat(Palette.RoadAsphalt, 0.1f);
-            Material stripeMat = GetMat(Palette.RoadStripe, 0.2f);
-            Material curbMat = GetMat(Palette.SidewalkStone, 0.08f);
+            Material asphaltMat = GetTexturedMat("asphalt", Palette.RoadAsphalt, ProceduralVisuals.GetAsphaltTexture(), new Vector2(1.5f, 5f), 0.14f);
+            Material stripeMat = GetSolidMat("stripe", Palette.RoadStripe, 0.25f);
+            Material curbMat = GetSolidMat("curb", Palette.SidewalkStone, 0.08f);
+            Material poleMat = GetSolidMat("pole", Palette.TireDark, 0.35f);
+            Material lampGlowMat = GetSolidMat("lampGlow", Palette.HeadlightGlow, 0.6f, true);
 
             int rIdx = 0;
-            foreach (var road in pack.roads)
+            int lampCount = 0;
+            foreach (var road in roads)
             {
                 if (road.pointsXZ == null || road.pointsXZ.Count < 2) continue;
+                bool nearCenter = false;
 
                 for (int i = 0; i < road.pointsXZ.Count - 1; i++)
                 {
@@ -115,35 +210,39 @@ namespace HomeTownStory.TownSystem
                     Vector2 b = road.pointsXZ[i + 1];
                     Vector2 diff = b - a;
                     float len = diff.magnitude;
-                    if (len < 0.5f) continue;
+                    if (len < 1.2f) continue;
 
-                    Vector3 mid = new Vector3((a.x + b.x) * 0.5f, 0.04f, (a.y + b.y) * 0.5f);
+                    if (a.magnitude < 220f || b.magnitude < 220f) nearCenter = true;
+
+                    Vector3 mid = new Vector3((a.x + b.x) * 0.5f, 0.012f, (a.y + b.y) * 0.5f);
                     float angleY = Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg;
 
+                    // VISUAL ONLY (no blocking BoxCollider lip -> bikes never get stuck off-road!)
                     var seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    seg.name = $"Road_{rIdx}_{i}_{road.roadName}";
+                    seg.name = $"Road_{rIdx}_{i}";
                     seg.transform.SetParent(roadsParent, false);
                     seg.transform.position = mid;
                     seg.transform.rotation = Quaternion.Euler(0f, angleY, 0f);
-                    seg.transform.localScale = new Vector3(road.width, 0.08f, len + road.width * 0.4f);
+                    seg.transform.localScale = new Vector3(road.width, 0.018f, len + road.width * 0.35f);
                     seg.GetComponent<Renderer>().sharedMaterial = asphaltMat;
+                    Destroy(seg.GetComponent<Collider>());
                     seg.isStatic = true;
 
-                    // Sidewalk curb bed slightly wider underneath
-                    var curb = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    curb.name = $"Curb_{rIdx}_{i}";
-                    curb.transform.SetParent(roadsParent, false);
-                    curb.transform.position = new Vector3(mid.x, 0.02f, mid.z);
-                    curb.transform.rotation = seg.transform.rotation;
-                    curb.transform.localScale = new Vector3(road.width + 2.2f, 0.05f, len + road.width * 0.55f);
-                    curb.GetComponent<Renderer>().sharedMaterial = curbMat;
-                    Destroy(curb.GetComponent<Collider>());
-                    curb.isStatic = true;
+                    // Soft edge trim (flush with ground)
+                    var shoulder = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    shoulder.name = "Shoulder";
+                    shoulder.transform.SetParent(roadsParent, false);
+                    shoulder.transform.position = new Vector3(mid.x, 0.006f, mid.z);
+                    shoulder.transform.rotation = seg.transform.rotation;
+                    shoulder.transform.localScale = new Vector3(road.width + 1.8f, 0.010f, len + road.width * 0.45f);
+                    shoulder.GetComponent<Renderer>().sharedMaterial = curbMat;
+                    Destroy(shoulder.GetComponent<Collider>());
+                    shoulder.isStatic = true;
 
-                    // Dashed lane stripe for main roads
-                    if (road.isMainRoad && len >= 4f)
+                    // Center yellow dashed stripes on main roads near town (keep outer 5km lightweight)
+                    if (road.isMainRoad && len >= 6f && mid.magnitude < 1600f)
                     {
-                        int dashes = Mathf.Max(1, Mathf.FloorToInt(len / 5f));
+                        int dashes = Mathf.Clamp(Mathf.FloorToInt(len / 9f), 1, 16);
                         for (int d = 0; d < dashes; d++)
                         {
                             float t = (d + 0.5f) / dashes;
@@ -151,179 +250,279 @@ namespace HomeTownStory.TownSystem
                             var dash = GameObject.CreatePrimitive(PrimitiveType.Cube);
                             dash.name = "Stripe";
                             dash.transform.SetParent(roadsParent, false);
-                            dash.transform.position = new Vector3(p.x, 0.095f, p.y);
+                            dash.transform.position = new Vector3(p.x, 0.025f, p.y);
                             dash.transform.rotation = seg.transform.rotation;
-                            dash.transform.localScale = new Vector3(0.28f, 0.02f, 2.2f);
+                            dash.transform.localScale = new Vector3(0.28f, 0.008f, 3.0f);
                             dash.GetComponent<Renderer>().sharedMaterial = stripeMat;
                             Destroy(dash.GetComponent<Collider>());
                             dash.isStatic = true;
                         }
+                    }
+
+                    // Streetlights along central roads
+                    if (nearCenter && road.isMainRoad && len >= 18f && lampCount < 28)
+                    {
+                        Vector2 right = new Vector2(diff.y, -diff.x).normalized;
+                        Vector2 lp = Vector2.Lerp(a, b, 0.5f) + right * (road.width * 0.5f + 1.4f);
+                        CreateStreetlight(roadsParent, new Vector3(lp.x, 0f, lp.y), poleMat, lampGlowMat);
+                        lampCount++;
                     }
                 }
                 rIdx++;
             }
         }
 
-        private void BuildWaterBodies(TownPackData pack)
+        private void CreateStreetlight(Transform parent, Vector3 pos, Material poleMat, Material glowMat)
         {
-            if (pack.waterBodies == null || pack.waterBodies.Count == 0) return;
+            var root = new GameObject("Streetlight").transform;
+            root.SetParent(parent, false);
+            root.position = pos;
+
+            var pole = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pole.transform.SetParent(root, false);
+            pole.transform.localPosition = new Vector3(0f, 3.1f, 0f);
+            pole.transform.localScale = new Vector3(0.18f, 6.2f, 0.18f);
+            pole.GetComponent<Renderer>().sharedMaterial = poleMat;
+            pole.isStatic = true;
+
+            var arm = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            arm.transform.SetParent(root, false);
+            arm.transform.localPosition = new Vector3(0f, 6.1f, 0.65f);
+            arm.transform.localScale = new Vector3(0.14f, 0.14f, 1.3f);
+            arm.GetComponent<Renderer>().sharedMaterial = poleMat;
+            Destroy(arm.GetComponent<Collider>());
+
+            var bulb = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            bulb.transform.SetParent(root, false);
+            bulb.transform.localPosition = new Vector3(0f, 5.95f, 1.15f);
+            bulb.transform.localScale = new Vector3(0.36f, 0.14f, 0.36f);
+            bulb.GetComponent<Renderer>().sharedMaterial = glowMat;
+            Destroy(bulb.GetComponent<Collider>());
+        }
+
+        private void BuildWaterBodies(List<TownWaterBodySpec> packWater, List<TownWaterBodySpec> osmWater)
+        {
             var waterParent = new GameObject("WaterBodies").transform;
             waterParent.SetParent(_worldRoot, false);
-            Material waterMat = GetMat(Palette.WaterPond, 0.72f);
+            Material waterMat = GetSolidMat("water", Palette.WaterPond, 0.78f);
+            Material ghatMat = GetSolidMat("ghat", Palette.SidewalkStone, 0.1f);
 
-            foreach (var wb in pack.waterBodies)
+            var combined = new List<TownWaterBodySpec>();
+            if (packWater != null) combined.AddRange(packWater);
+            if (osmWater != null) combined.AddRange(osmWater);
+
+            foreach (var wb in combined)
             {
                 Vector2 center = wb.centerXZ;
                 Vector2 size = wb.fallbackSizeXZ;
 
-                if (wb.polygonXZ != null && wb.polygonXZ.Count >= 3)
-                {
-                    float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
-                    foreach (var p in wb.polygonXZ)
-                    {
-                        if (p.x < minX) minX = p.x;
-                        if (p.x > maxX) maxX = p.x;
-                        if (p.y < minZ) minZ = p.y;
-                        if (p.y > maxZ) maxZ = p.y;
-                    }
-                    center = new Vector2((minX + maxX) * 0.5f, (minZ + maxZ) * 0.5f);
-                    size = new Vector2(Mathf.Max(8f, maxX - minX), Mathf.Max(8f, maxZ - minZ));
-                }
-
                 var pond = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 pond.name = $"Water_{wb.name}";
                 pond.transform.SetParent(waterParent, false);
-                pond.transform.position = new Vector3(center.x, 0.06f, center.y);
-                pond.transform.localScale = new Vector3(size.x, 0.12f, size.y);
+                pond.transform.position = new Vector3(center.x, 0.02f, center.y);
+                pond.transform.localScale = new Vector3(size.x, 0.04f, size.y);
                 pond.GetComponent<Renderer>().sharedMaterial = waterMat;
-                var col = pond.GetComponent<BoxCollider>();
-                col.isTrigger = true;
-                pond.tag = "Untagged";
+                pond.GetComponent<BoxCollider>().isTrigger = true;
 
-                // Stone ghat / rim around pond
                 var rim = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 rim.name = $"WaterRim_{wb.name}";
                 rim.transform.SetParent(waterParent, false);
-                rim.transform.position = new Vector3(center.x, 0.02f, center.y);
-                rim.transform.localScale = new Vector3(size.x + 2.4f, 0.10f, size.y + 2.4f);
-                rim.GetComponent<Renderer>().sharedMaterial = GetMat(Palette.SidewalkStone, 0.08f);
+                rim.transform.position = new Vector3(center.x, 0.008f, center.y);
+                rim.transform.localScale = new Vector3(size.x + 2.6f, 0.015f, size.y + 2.6f);
+                rim.GetComponent<Renderer>().sharedMaterial = ghatMat;
                 Destroy(rim.GetComponent<Collider>());
                 rim.isStatic = true;
             }
         }
 
-        private void BuildBuildings(TownPackData pack)
+        private bool OverlapsAnyRoad(Vector2 center, Vector2 sizeXZ, List<TownRoadSegment> roads, float margin = 2.0f)
+        {
+            float radius = Mathf.Sqrt(sizeXZ.x * sizeXZ.x + sizeXZ.y * sizeXZ.y) * 0.42f + margin;
+            foreach (var r in roads)
+            {
+                if (r.pointsXZ == null || r.pointsXZ.Count < 2) continue;
+                float halfW = r.width * 0.5f;
+                for (int i = 0; i < r.pointsXZ.Count - 1; i++)
+                {
+                    float d = DistancePointToSegment(center, r.pointsXZ[i], r.pointsXZ[i + 1]);
+                    if (d < halfW + radius) return true;
+                }
+            }
+            return false;
+        }
+
+        private static float DistancePointToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float sq = ab.sqrMagnitude;
+            if (sq < 0.001f) return Vector2.Distance(p, a);
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / sq);
+            Vector2 proj = a + ab * t;
+            return Vector2.Distance(p, proj);
+        }
+
+        private void BuildClearedBuildings(List<TownBuildingSpec> buildings, List<TownRoadSegment> roads)
         {
             var bldParent = new GameObject("Buildings").transform;
             bldParent.SetParent(_worldRoot, false);
 
-            Material roofMat = GetMat(Palette.RoofSlate, 0.12f);
-            Material doorMat = GetMat(Palette.DoorWood, 0.18f);
-            Material winMat = GetMat(Palette.WindowGlass, 0.65f);
-            Material signMat = GetMat(Palette.AccentMarigold, 0.25f, false);
-            Material safeSignMat = GetMat(Palette.SafehouseGreen, 0.30f, false);
+            Material roofMat = GetSolidMat("roof", Palette.RoofSlate, 0.14f);
+            Material doorMat = GetSolidMat("door", Palette.DoorWood, 0.2f);
+            Material winMat = GetSolidMat("window", Palette.WindowGlass, 0.72f);
+            Material signMat = GetSolidMat("sign", Palette.AccentMarigold, 0.25f);
+            Material safeSignMat = GetSolidMat("safeSign", Palette.SafehouseGreen, 0.30f);
+            Material tankMat = GetSolidMat("tank", Palette.TireDark, 0.35f);
+            Material awningRed = GetSolidMat("awnRed", Palette.CarRed, 0.15f);
+            Material awningGold = GetSolidMat("awnGold", Palette.AccentMarigold, 0.15f);
 
-            foreach (var b in pack.buildings)
+            foreach (var raw in buildings)
             {
-                var root = new GameObject($"Bld_{b.id}_{b.displayName}").transform;
-                root.SetParent(bldParent, false);
-                root.position = new Vector3(b.centerXZ.x, 0f, b.centerXZ.y);
-                root.rotation = Quaternion.Euler(0f, b.rotationY, 0f);
+                Vector2 pos = raw.centerXZ;
 
-                // Main block
-                Color wallColor = Palette.GetBuildingWallColor(b.colorIndex);
-                if (b.category == BuildingCategory.Safehouse) wallColor = Palette.WallCream;
-                else if (b.category == BuildingCategory.Fort) wallColor = Palette.WallSandstone;
-                else if (b.category == BuildingCategory.Hospital) wallColor = Palette.WallCream;
-                else if (b.category == BuildingCategory.PoliceStation) wallColor = Palette.WallIndigo;
+                // Automatically push any building away from roads until guaranteed clear!
+                if (OverlapsAnyRoad(pos, raw.sizeXZ, roads, 2.2f))
+                {
+                    bool foundClear = false;
+                    for (int ring = 1; ring <= 8 && !foundClear; ring++)
+                    {
+                        float step = ring * 6f;
+                        for (int a = 0; a < 12; a++)
+                        {
+                            float ang = (a / 12f) * Mathf.PI * 2f;
+                            Vector2 cand = raw.centerXZ + new Vector2(Mathf.Cos(ang) * step, Mathf.Sin(ang) * step);
+                            if (!OverlapsAnyRoad(cand, raw.sizeXZ, roads, 2.2f) && !OverlapsExistingBuilding(cand, raw.sizeXZ))
+                            {
+                                pos = cand;
+                                foundClear = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!foundClear) continue;
+                }
+
+                var spec = new TownBuildingSpec
+                {
+                    id = raw.id, displayName = raw.displayName, category = raw.category,
+                    centerXZ = pos, sizeXZ = raw.sizeXZ, height = raw.height,
+                    rotationY = raw.rotationY, colorIndex = raw.colorIndex,
+                    isEnterable = raw.isEnterable, isProtected = raw.isProtected
+                };
+                AllPlacedBuildings.Add(spec);
+
+                var root = new GameObject($"Bld_{spec.id}_{spec.displayName}").transform;
+                root.SetParent(bldParent, false);
+                root.position = new Vector3(spec.centerXZ.x, 0f, spec.centerXZ.y);
+                root.rotation = Quaternion.Euler(0f, spec.rotationY, 0f);
+
+                Color wallColor = Palette.GetBuildingWallColor(spec.colorIndex);
+                if (spec.category == BuildingCategory.Safehouse) wallColor = Palette.WallCream;
+                else if (spec.category == BuildingCategory.Fort) wallColor = Palette.WallSandstone;
+                else if (spec.category == BuildingCategory.Hospital) wallColor = Palette.WallCream;
+                else if (spec.category == BuildingCategory.PoliceStation) wallColor = Palette.WallIndigo;
+
+                Material wallMat = GetTexturedMat(
+                    $"wall_{ColorUtility.ToHtmlStringRGB(wallColor)}_{spec.colorIndex}",
+                    wallColor,
+                    ProceduralVisuals.GetWallTexture(wallColor, spec.colorIndex),
+                    new Vector2(Mathf.Max(1f, spec.sizeXZ.x * 0.25f), Mathf.Max(1f, spec.height * 0.35f)),
+                    0.12f);
 
                 var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 body.name = "Body";
                 body.transform.SetParent(root, false);
-                body.transform.localPosition = new Vector3(0f, b.height * 0.5f, 0f);
-                body.transform.localScale = new Vector3(b.sizeXZ.x, b.height, b.sizeXZ.y);
-                body.GetComponent<Renderer>().sharedMaterial = GetMat(wallColor, 0.1f);
+                body.transform.localPosition = new Vector3(0f, spec.height * 0.5f, 0f);
+                body.transform.localScale = new Vector3(spec.sizeXZ.x, spec.height, spec.sizeXZ.y);
+                body.GetComponent<Renderer>().sharedMaterial = wallMat;
                 body.isStatic = true;
 
-                // Rajasthani-style flat parapet / cornice roof trim
+                // Parapet terrace roof rim
                 var roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 roof.name = "RoofTrim";
                 roof.transform.SetParent(root, false);
-                roof.transform.localPosition = new Vector3(0f, b.height + 0.25f, 0f);
-                roof.transform.localScale = new Vector3(b.sizeXZ.x + 0.5f, 0.5f, b.sizeXZ.y + 0.5f);
-                roof.GetComponent<Renderer>().sharedMaterial = b.category == BuildingCategory.Safehouse ? safeSignMat : roofMat;
+                roof.transform.localPosition = new Vector3(0f, spec.height + 0.28f, 0f);
+                roof.transform.localScale = new Vector3(spec.sizeXZ.x + 0.55f, 0.56f, spec.sizeXZ.y + 0.55f);
+                roof.GetComponent<Renderer>().sharedMaterial = spec.category == BuildingCategory.Safehouse ? safeSignMat : roofMat;
                 Destroy(roof.GetComponent<Collider>());
                 roof.isStatic = true;
 
-                // Doorway
+                // Rooftop water tank detail (iconic Indian town silhouette!)
+                if (spec.category != BuildingCategory.Fort)
+                {
+                    var tank = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    tank.transform.SetParent(root, false);
+                    tank.transform.localPosition = new Vector3(spec.sizeXZ.x * 0.25f, spec.height + 1.05f, spec.sizeXZ.y * 0.2f);
+                    tank.transform.localScale = new Vector3(1.1f, 0.6f, 1.1f);
+                    tank.GetComponent<Renderer>().sharedMaterial = tankMat;
+                    Destroy(tank.GetComponent<Collider>());
+                }
+
+                // Door + shop canopy awning
                 var door = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                door.name = "Door";
                 door.transform.SetParent(root, false);
-                door.transform.localPosition = new Vector3(0f, 1.25f, -b.sizeXZ.y * 0.5f - 0.06f);
-                door.transform.localScale = new Vector3(1.8f, 2.5f, 0.14f);
+                door.transform.localPosition = new Vector3(0f, 1.3f, -spec.sizeXZ.y * 0.5f - 0.06f);
+                door.transform.localScale = new Vector3(1.9f, 2.6f, 0.14f);
                 door.GetComponent<Renderer>().sharedMaterial = doorMat;
                 Destroy(door.GetComponent<Collider>());
 
-                // Simple front windows
-                int winCount = Mathf.Clamp(Mathf.FloorToInt(b.sizeXZ.x / 3.8f), 1, 4);
+                if (spec.isEnterable || spec.category == BuildingCategory.Market || spec.category == BuildingCategory.Safehouse)
+                {
+                    var awning = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    awning.transform.SetParent(root, false);
+                    awning.transform.localPosition = new Vector3(0f, 2.95f, -spec.sizeXZ.y * 0.5f - 0.85f);
+                    awning.transform.localRotation = Quaternion.Euler(16f, 0f, 0f);
+                    awning.transform.localScale = new Vector3(Mathf.Min(spec.sizeXZ.x * 0.78f, 7.2f), 0.16f, 1.75f);
+                    awning.GetComponent<Renderer>().sharedMaterial = (spec.colorIndex % 2 == 0) ? awningGold : awningRed;
+                    Destroy(awning.GetComponent<Collider>());
+                }
+
+                // Windows
+                int winCount = Mathf.Clamp(Mathf.FloorToInt(spec.sizeXZ.x / 3.8f), 1, 4);
                 for (int w = 0; w < winCount; w++)
                 {
                     float frac = winCount == 1 ? 0f : Mathf.Lerp(-0.35f, 0.35f, (float)w / (winCount - 1));
-                    float wx = frac * b.sizeXZ.x;
-                    if (Mathf.Abs(wx) < 1.3f && b.height < 6f) continue;
+                    float wx = frac * spec.sizeXZ.x;
+                    if (Mathf.Abs(wx) < 1.4f && spec.height < 6f) continue;
 
                     var win = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    win.name = $"Window_{w}";
                     win.transform.SetParent(root, false);
-                    float wy = b.height >= 6f ? 4.0f : 2.6f;
-                    win.transform.localPosition = new Vector3(wx, wy, -b.sizeXZ.y * 0.5f - 0.05f);
-                    win.transform.localScale = new Vector3(1.2f, 1.1f, 0.12f);
+                    win.transform.localPosition = new Vector3(wx, spec.height >= 6f ? 4.1f : 2.7f, -spec.sizeXZ.y * 0.5f - 0.05f);
+                    win.transform.localScale = new Vector3(1.25f, 1.15f, 0.12f);
                     win.GetComponent<Renderer>().sharedMaterial = winMat;
                     Destroy(win.GetComponent<Collider>());
                 }
 
-                // Landmark signboard & floating label
-                if (b.isEnterable || b.category == BuildingCategory.Fort || b.category == BuildingCategory.BusStand
-                    || b.category == BuildingCategory.Market || b.category == BuildingCategory.Safehouse
-                    || b.category == BuildingCategory.School || b.category == BuildingCategory.Hospital
-                    || b.category == BuildingCategory.PoliceStation)
-                {
-                    var board = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    board.name = "SignBoard";
-                    board.transform.SetParent(root, false);
-                    board.transform.localPosition = new Vector3(0f, Mathf.Min(3.2f, b.height - 0.4f), -b.sizeXZ.y * 0.5f - 0.18f);
-                    board.transform.localScale = new Vector3(Mathf.Min(b.sizeXZ.x * 0.72f, 6.5f), 0.85f, 0.16f);
-                    board.GetComponent<Renderer>().sharedMaterial = b.category == BuildingCategory.Safehouse ? safeSignMat : signMat;
-                    Destroy(board.GetComponent<Collider>());
+                // Clean sign board + floating label
+                var board = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                board.transform.SetParent(root, false);
+                board.transform.localPosition = new Vector3(0f, Mathf.Min(3.4f, spec.height - 0.25f), -spec.sizeXZ.y * 0.5f - 0.16f);
+                board.transform.localScale = new Vector3(Mathf.Min(spec.sizeXZ.x * 0.72f, 6.8f), 0.8f, 0.14f);
+                board.GetComponent<Renderer>().sharedMaterial = spec.category == BuildingCategory.Safehouse ? safeSignMat : signMat;
+                Destroy(board.GetComponent<Collider>());
 
-                    var labelGo = new GameObject("SignText");
-                    labelGo.transform.SetParent(root, false);
-                    labelGo.transform.localPosition = new Vector3(0f, b.height + 1.3f, 0f);
-                    var tm = labelGo.AddComponent<TextMesh>();
-                    tm.text = b.displayName;
-                    tm.fontSize = 36;
-                    tm.characterSize = 0.22f;
-                    tm.anchor = TextAnchor.MiddleCenter;
-                    tm.alignment = TextAlignment.Center;
-                    tm.color = b.category == BuildingCategory.Safehouse ? Palette.SafehouseGreen : Palette.TextPrimary;
-                }
+                var labelGo = new GameObject("SignText");
+                labelGo.transform.SetParent(root, false);
+                labelGo.transform.localPosition = new Vector3(0f, spec.height + 1.45f, 0f);
+                var tm = labelGo.AddComponent<TextMesh>();
+                tm.text = spec.displayName;
+                tm.fontSize = 36;
+                tm.characterSize = 0.20f;
+                tm.anchor = TextAnchor.MiddleCenter;
+                tm.color = spec.category == BuildingCategory.Safehouse ? Palette.SafehouseGreen : Palette.TextPrimary;
 
-                // Extra blocky turret corners for Fort/Palace landmarks
-                if (b.category == BuildingCategory.Fort)
+                // Fort corner turrets
+                if (spec.category == BuildingCategory.Fort)
                 {
                     for (int cx = -1; cx <= 1; cx += 2)
                     {
                         for (int cz = -1; cz <= 1; cz += 2)
                         {
                             var turret = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                            turret.name = "FortTurret";
                             turret.transform.SetParent(root, false);
                             turret.transform.localPosition = new Vector3(
-                                cx * (b.sizeXZ.x * 0.48f),
-                                b.height * 0.65f,
-                                cz * (b.sizeXZ.y * 0.48f));
-                            turret.transform.localScale = new Vector3(2.8f, b.height * 1.35f, 2.8f);
-                            turret.GetComponent<Renderer>().sharedMaterial = GetMat(Palette.WallTerracotta, 0.1f);
+                                cx * (spec.sizeXZ.x * 0.48f), spec.height * 0.65f, cz * (spec.sizeXZ.y * 0.48f));
+                            turret.transform.localScale = new Vector3(2.9f, spec.height * 1.38f, 2.9f);
+                            turret.GetComponent<Renderer>().sharedMaterial = GetSolidMat("fortTurret", Palette.WallTerracotta, 0.12f);
                             turret.isStatic = true;
                         }
                     }
@@ -331,43 +530,134 @@ namespace HomeTownStory.TownSystem
             }
         }
 
-        private void BuildTrees(TownPackData pack)
+        private bool OverlapsExistingBuilding(Vector2 center, Vector2 size)
         {
-            if (pack.trees == null || pack.trees.Count == 0) return;
+            foreach (var b in AllPlacedBuildings)
+            {
+                float minDist = (Mathf.Max(size.x, size.y) + Mathf.Max(b.sizeXZ.x, b.sizeXZ.y)) * 0.52f + 2f;
+                if (Vector2.Distance(center, b.centerXZ) < minDist) return true;
+            }
+            return false;
+        }
+
+        private void BuildVillageMarkers(List<OsmPlaceJson> places)
+        {
+            if (places == null || places.Count == 0) return;
+            var parent = new GameObject("Villages_5km").transform;
+            parent.SetParent(_worldRoot, false);
+            Material hutMat = GetSolidMat("hut", Palette.WallSandstone, 0.1f);
+            Material roofMat = GetSolidMat("hutRoof", Palette.WallTerracotta, 0.1f);
+
+            foreach (var p in places)
+            {
+                if (Vector2.Distance(new Vector2(p.x, p.z), Vector2.zero) < 120f) continue;
+                var vRoot = new GameObject($"Village_{p.name}").transform;
+                vRoot.SetParent(parent, false);
+                vRoot.position = new Vector3(p.x, 0f, p.z);
+
+                // Small cluster of 3 blocky huts marking each real village inside the 5 km radius
+                for (int i = 0; i < 3; i++)
+                {
+                    float ox = (i - 1) * 14f;
+                    float oz = (i % 2 == 0) ? 4f : -8f;
+                    var h = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    h.transform.SetParent(vRoot, false);
+                    h.transform.localPosition = new Vector3(ox, 2.5f, oz);
+                    h.transform.localScale = new Vector3(8f, 5f, 7f);
+                    h.GetComponent<Renderer>().sharedMaterial = hutMat;
+                    h.isStatic = true;
+
+                    var r = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    r.transform.SetParent(vRoot, false);
+                    r.transform.localPosition = new Vector3(ox, 5.3f, oz);
+                    r.transform.localScale = new Vector3(8.6f, 0.6f, 7.6f);
+                    r.GetComponent<Renderer>().sharedMaterial = roofMat;
+                    Destroy(r.GetComponent<Collider>());
+                }
+
+                var labelGo = new GameObject("Label");
+                labelGo.transform.SetParent(vRoot, false);
+                labelGo.transform.localPosition = new Vector3(0f, 12f, 0f);
+                var tm = labelGo.AddComponent<TextMesh>();
+                tm.text = p.name;
+                tm.fontSize = 44;
+                tm.characterSize = 0.55f;
+                tm.anchor = TextAnchor.MiddleCenter;
+                tm.color = Palette.AccentMarigold;
+            }
+        }
+
+        private void BuildDistantHills(float radiusMeters)
+        {
+            var hills = new GameObject("HorizonHills").transform;
+            hills.SetParent(_worldRoot, false);
+            Material hillMat = GetSolidMat("hill", Palette.ShadowSlate, 0.04f);
+
+            int count = 20;
+            for (int i = 0; i < count; i++)
+            {
+                float ang = (i / (float)count) * Mathf.PI * 2f;
+                float dist = radiusMeters * 0.88f;
+                float w = UnityEngine.Random.Range(420f, 760f);
+                float h = UnityEngine.Random.Range(90f, 220f);
+                var ridge = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                ridge.transform.SetParent(hills, false);
+                ridge.transform.position = new Vector3(Mathf.Cos(ang) * dist, h * 0.42f, Mathf.Sin(ang) * dist);
+                ridge.transform.rotation = Quaternion.Euler(0f, -ang * Mathf.Rad2Deg, 0f);
+                ridge.transform.localScale = new Vector3(220f, h, w);
+                ridge.GetComponent<Renderer>().sharedMaterial = hillMat;
+                Destroy(ridge.GetComponent<Collider>());
+                ridge.isStatic = true;
+            }
+        }
+
+        private void BuildTreesCleared(List<TownTreeSpec> trees, List<TownRoadSegment> roads, List<TownBuildingSpec> blds)
+        {
+            if (trees == null || trees.Count == 0) return;
             var treeParent = new GameObject("Trees").transform;
             treeParent.SetParent(_worldRoot, false);
 
-            Material trunkMat = GetMat(Palette.TrunkBrown, 0.08f);
-            Material leafMat = GetMat(Palette.FoliageNeem, 0.12f);
+            Material trunkMat = GetSolidMat("trunk", Palette.TrunkBrown, 0.08f);
+            Material leafMat = GetSolidMat("leaf", Palette.FoliageNeem, 0.12f);
 
             int i = 0;
-            foreach (var t in pack.trees)
+            foreach (var t in trees)
             {
+                if (OverlapsAnyRoad(t.positionXZ, new Vector2(2f, 2f), roads, 1.8f)) continue;
+                bool hitsBld = false;
+                foreach (var b in blds)
+                {
+                    if (Vector2.Distance(t.positionXZ, b.centerXZ) < Mathf.Max(b.sizeXZ.x, b.sizeXZ.y) * 0.6f + 2f)
+                    {
+                        hitsBld = true; break;
+                    }
+                }
+                if (hitsBld) continue;
+
                 var root = new GameObject($"NeemTree_{i++}").transform;
                 root.SetParent(treeParent, false);
                 root.position = new Vector3(t.positionXZ.x, 0f, t.positionXZ.y);
-                root.localScale = Vector3.one * Mathf.Max(0.5f, t.scale);
+                root.localScale = Vector3.one * Mathf.Max(0.7f, t.scale);
 
                 var trunk = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 trunk.transform.SetParent(root, false);
-                trunk.transform.localPosition = new Vector3(0f, 1.4f, 0f);
-                trunk.transform.localScale = new Vector3(0.55f, 2.8f, 0.55f);
+                trunk.transform.localPosition = new Vector3(0f, 1.5f, 0f);
+                trunk.transform.localScale = new Vector3(0.55f, 3.0f, 0.55f);
                 trunk.GetComponent<Renderer>().sharedMaterial = trunkMat;
                 trunk.isStatic = true;
 
-                // Voxel canopy tiers
                 var c1 = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 c1.transform.SetParent(root, false);
-                c1.transform.localPosition = new Vector3(0f, 3.3f, 0f);
-                c1.transform.localScale = new Vector3(3.0f, 1.7f, 3.0f);
+                c1.transform.localPosition = new Vector3(0f, 3.5f, 0f);
+                c1.transform.localScale = new Vector3(3.2f, 1.8f, 3.2f);
                 c1.GetComponent<Renderer>().sharedMaterial = leafMat;
                 Destroy(c1.GetComponent<Collider>());
                 c1.isStatic = true;
 
                 var c2 = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 c2.transform.SetParent(root, false);
-                c2.transform.localPosition = new Vector3(0f, 4.4f, 0f);
-                c2.transform.localScale = new Vector3(1.9f, 1.1f, 1.9f);
+                c2.transform.localPosition = new Vector3(0f, 4.7f, 0f);
+                c2.transform.localScale = new Vector3(2.0f, 1.2f, 2.0f);
                 c2.GetComponent<Renderer>().sharedMaterial = leafMat;
                 Destroy(c2.GetComponent<Collider>());
                 c2.isStatic = true;

@@ -28,11 +28,11 @@ namespace HomeTownStory.Core
         public static readonly Color TrunkBrown      = Hex("#6E4B2E");
         public static readonly Color WaterPond       = Hex("#3A9AB8");
 
-        // Lighting & Atmosphere
-        public static readonly Color SkyTop          = Hex("#3D7EC4");
-        public static readonly Color SkyHorizon      = Hex("#F4CFA0");
-        public static readonly Color SunWarm         = Hex("#FFE6B8");
-        public static readonly Color ShadowSlate     = Hex("#55627A");
+        // Lighting & Atmosphere (warm golden-hour Rajasthan sunset matching game icon)
+        public static readonly Color SkyTop          = Hex("#E85D2A");
+        public static readonly Color SkyHorizon      = Hex("#FFC266");
+        public static readonly Color SunWarm         = Hex("#FFE4A8");
+        public static readonly Color ShadowSlate     = Hex("#4C3D5C");
 
         // UI & Markers
         public static readonly Color AccentMarigold  = Hex("#F5A623");
@@ -175,6 +175,19 @@ namespace HomeTownStory.Core
                 mat.SetColor("_EmissionColor", color * 1.4f);
             }
             mat.enableInstancing = true;
+            return mat;
+        }
+
+        public static Material CreateTexturedMaterial(Color tint, Texture2D tex, Vector2 tiling, float smoothness = 0.14f)
+        {
+            Material mat = CreateMaterial(tint, smoothness);
+            if (tex != null)
+            {
+                if (mat.HasProperty("_BaseMap")) { mat.SetTexture("_BaseMap", tex); mat.SetTextureScale("_BaseMap", tiling); }
+                if (mat.HasProperty("_MainTex")) { mat.SetTexture("_MainTex", tex); mat.SetTextureScale("_MainTex", tiling); }
+                mat.color = Color.white;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            }
             return mat;
         }
 
