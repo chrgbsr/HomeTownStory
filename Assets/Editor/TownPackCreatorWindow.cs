@@ -336,10 +336,51 @@ namespace HomeTownStory.EditorTools
                 });
             }
             registry.defaultTownId = pack.townId;
+            // Phase 6: Second Test Town Pack (Banswara) proving zero core code changes!
+            CreateBanswaraTestPack(registry);
             EditorUtility.SetDirty(registry);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[TownPackCreator] Generated Kushalgarh Phase 1 Town Pack at {path}");
+            Debug.Log($"[TownPackCreator] Generated Kushalgarh + Banswara Town Packs.");
             return registry;
+        }
+
+        private static void CreateBanswaraTestPack(TownPackRegistry registry)
+        {
+            string path = "Assets/Data/TownPacks/TownPack_banswara.asset";
+            var ex = AssetDatabase.LoadAssetAtPath<TownPackData>(path);
+            if (ex != null) AssetDatabase.DeleteAsset(path);
+
+            var bp = CreateInstance<TownPackData>();
+            bp.townId = "banswara";
+            bp.displayName = "Banswara";
+            bp.regionLabel = "City of Hundred Islands, Rajasthan";
+            bp.originLatitude = 23.5461;
+            bp.originLongitude = 74.4349;
+            bp.bundledInBaseInstall = true;
+            bp.addressablePackKey = "town_pack_banswara";
+            bp.osmAttribution = "Map data © OpenStreetMap contributors";
+            bp.groundSizeXZ = new Vector2(10000f, 10000f);
+            bp.playerSpawnPosition = new Vector3(0f, 1.2f, -14f);
+
+            bp.roads.Add(new TownRoadSegment { roadName = "Mahi Dam Road", width = 15f, isMainRoad = true, pointsXZ = new List<Vector2> { new Vector2(-180, 0), new Vector2(180, 0) } });
+            bp.roads.Add(new TownRoadSegment { roadName = "College Road", width = 13f, isMainRoad = true, pointsXZ = new List<Vector2> { new Vector2(0, -160), new Vector2(0, 160) } });
+            bp.roads.Add(new TownRoadSegment { roadName = "Island Ring", width = 11f, isMainRoad = false, pointsXZ = new List<Vector2> { new Vector2(-76, -72), new Vector2(76, -72), new Vector2(76, 72), new Vector2(-76, 72), new Vector2(-76, -72) } });
+
+            bp.buildings.Add(BStatic("b_safe", "Banswara Guest House", BuildingCategory.Safehouse, -26, -24, 14, 10, 6.5f, 3, true));
+            bp.buildings.Add(BStatic("b_park", "Kagdi Pick-Up Garden", BuildingCategory.Park, 40, 36, 40, 30, 2f, 3, false));
+            bp.buildings.Add(BStatic("b_temple", "Tripura Sundari Shrine", BuildingCategory.Temple, -42, 34, 18, 16, 12f, 0, false));
+            bp.buildings.Add(BStatic("b_hosp", "MG Hospital", BuildingCategory.Hospital, 36, -30, 18, 12, 7.5f, 0, true));
+            bp.buildings.Add(BStatic("b_mkt", "Naya Bazaar", BuildingCategory.Market, -34, -48, 18, 11, 6.5f, 1, false));
+            bp.waterBodies.Add(new TownWaterBodySpec { name = "Mahi Island Lake", centerXZ = new Vector2(-10f, 65f), fallbackSizeXZ = new Vector2(65f, 34f) });
+            bp.vehicleSpawns.Add(new TownVehicleSpawnSpec { spawnId = "bw_car", kind = VehicleKind.Supercar, position = new Vector3(4.5f, 0f, -12f) });
+            bp.vehicleSpawns.Add(new TownVehicleSpawnSpec { spawnId = "bw_bike", kind = VehicleKind.Superbike, position = new Vector3(-4.5f, 0f, -12f) });
+            bp.travelLinks.Add(new TownTravelLink { targetTownId = "kushalgarh", mode = TravelMode.Road, ticketCost = 0 });
+
+            AssetDatabase.CreateAsset(bp, path);
+            if (!registry.towns.Exists(e => string.Equals(e.townId, bp.townId, StringComparison.OrdinalIgnoreCase)))
+            {
+                registry.towns.Add(new TownRegistryEntry { townId = bp.townId, displayName = bp.displayName, addressableKey = bp.addressablePackKey, bundledInBaseInstall = true, directReference = bp });
+            }
         }
 
         private static TownBuildingSpec BStatic(string id, string name, BuildingCategory cat, float x, float z, float w, float d, float h, int colorIdx, bool enterable)

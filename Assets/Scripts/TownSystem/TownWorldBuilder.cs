@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HomeTownStory.Core;
+using HomeTownStory.World;
 using UnityEngine;
 
 namespace HomeTownStory.TownSystem
@@ -58,6 +59,8 @@ namespace HomeTownStory.TownSystem
             BuildRoadsFlat(AllRenderedRoads);
             BuildWaterBodies(pack.waterBodies, extraWater);
             BuildClearedBuildings(pack.buildings, AllRenderedRoads);
+            BuildOsmRealFootprints(pack.townId, AllRenderedRoads);
+            BuildAirSeaHubs();
             BuildVillageMarkers(places);
             BuildDistantHills(WorldRadiusMeters);
             BuildTreesCleared(pack.trees, AllRenderedRoads, AllPlacedBuildings);
@@ -530,15 +533,8 @@ namespace HomeTownStory.TownSystem
                 board.GetComponent<Renderer>().sharedMaterial = spec.category == BuildingCategory.Safehouse ? safeSignMat : signMat;
                 Destroy(board.GetComponent<Collider>());
 
-                var labelGo = new GameObject("SignText");
-                labelGo.transform.SetParent(root, false);
-                labelGo.transform.localPosition = new Vector3(0f, spec.height + 1.45f, 0f);
-                var tm = labelGo.AddComponent<TextMesh>();
-                tm.text = spec.displayName;
-                tm.fontSize = 36;
-                tm.characterSize = 0.20f;
-                tm.anchor = TextAnchor.MiddleCenter;
-                tm.color = spec.category == BuildingCategory.Safehouse ? Palette.SafehouseGreen : Palette.TextPrimary;
+                var labelGo = BillboardLabel.Attach(root, spec.displayName, spec.height + 1.8f,
+                    spec.category == BuildingCategory.Safehouse ? Palette.SafehouseGreen : Palette.TextPrimary, 78f);
 
                 // Fort corner turrets
                 if (spec.category == BuildingCategory.Fort)
@@ -685,13 +681,75 @@ namespace HomeTownStory.TownSystem
 
         private void AddSignText(Transform parent, string text, float y, Color color)
         {
-            var go = new GameObject("SignText");
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = new Vector3(0f, y, 0f);
-            var tm = go.AddComponent<TextMesh>();
-            tm.text = text; tm.fontSize = 38; tm.characterSize = 0.24f;
-            tm.anchor = TextAnchor.MiddleCenter;
-            tm.color = color;
+            BillboardLabel.Attach(parent, text, y, color, 88f);
+        }
+
+        [Serializable] class OsmBldItem { public float cx; public float cz; public float sx; public float sz; public float h; public string name; }
+        [Serializable] class OsmBldList { public List<OsmBldItem> buildings; }
+
+        private void BuildOsmRealFootprints(string townId, List<TownRoadSegment> roads)
+        {
+            var ta = Resources.Load<TextAsset>($"TownData/{townId}_osm_buildings");
+            if (ta == null || string.IsNullOrWhiteSpace(ta.text)) return;
+            try
+            {
+                var data = JsonUtility.FromJson<OsmBldList>(ta.text);
+                if (data == null || data.buildings == null) return;
+                var root = new GameObject("OSMRealBuildings").transform;
+                root.SetParent(_worldRoot, false);
+                Material roofMat = GetSolidMat("roof", Palette.RoofSlate, 0.12f);
+
+                int idx = 0;
+                foreach (var b in data.buildings)
+                {
+                    Vector2 c = new Vector2(b.cx, b.cz);
+                    Vector2 sz = new Vector2(Mathf.Clamp(b.sx, 6f, 26f), Mathf.Clamp(b.sz, 6f, 26f));
+                    if (OverlapsAnyRoad(c, sz, roads, 2.0f) || OverlapsExistingBuilding(c, sz)) continue;
+
+                    Color wc = Palette.GetBuildingWallColor(idx++);
+                    var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    go.name = "Body";
+                    go.transform.SetParent(root, false);
+                    go.transform.position = new Vector3(c.x, b.h * 0.5f, c.y);
+                    go.transform.localScale = new Vector3(sz.x, b.h, sz.y);
+                    go.GetComponent<Renderer>().sharedMaterial = GetTexturedMat($"osmWall_{idx % 4}", wc, ProceduralVisuals.GetWallTexture(wc, idx), new Vector2(2f, 2f), 0.12f);
+                    go.isStatic = true;
+
+                    var rf = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    rf.transform.SetParent(root, false);
+                    rf.transform.position = new Vector3(c.x, b.h + 0.25f, c.y);
+                    rf.transform.localScale = new Vector3(sz.x + 0.4f, 0.5f, sz.y + 0.4f);
+                    rf.GetComponent<Renderer>().sharedMaterial = roofMat;
+                    Destroy(rf.GetComponent<Collider>());
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[TownWorldBuilder] OSM footprints skip: {ex.Message}");
+            }
+        }
+
+        private void BuildAirSeaHubs()
+        {
+            var root = new GameObject("AirSeaHubs").transform;
+            root.SetParent(_worldRoot, false);
+            Material asphalt = GetSolidMat("runway", Palette.RoadAsphalt, 0.12f);
+            Material white = GetSolidMat("rwLine", Palette.TextPrimary, 0.15f);
+            Material wood = GetSolidMat("dockWood", Palette.DoorWood, 0.15f);
+            Material yellow = GetSolidMat("heliY", Palette.AccentMarigold, 0.3f);
+
+            // Mini Airstrip (South-East edge)
+            MakeChildBlock(root, "Airstrip", new Vector3(165f, 0.015f, -120f), new Vector3(24f, 0.03f, 110f), asphalt, false);
+            MakeChildBlock(root, "AirstripLine", new Vector3(165f, 0.035f, -120f), new Vector3(0.8f, 0.02f, 92f), white, false);
+            BillboardLabel.Attach(root, "AIRSTRIP", 5f, Palette.AccentMarigold, 140f).transform.position = new Vector3(165f, 5f, -120f);
+
+            // Helipad (Near Stadium)
+            MakeChildBlock(root, "Helipad", new Vector3(134f, 0.02f, 92f), new Vector3(18f, 0.04f, 18f), asphalt, false);
+            MakeChildBlock(root, "HeliH", new Vector3(134f, 0.042f, 92f), new Vector3(8f, 0.02f, 1.5f), yellow, false);
+            BillboardLabel.Attach(root, "HELIPAD", 5f, Palette.AccentMarigold, 120f).transform.position = new Vector3(134f, 5f, 92f);
+
+            // Pond Boat Dock
+            MakeChildBlock(root, "BoatDock", new Vector3(-12f, 0.12f, 46f), new Vector3(5f, 0.2f, 12f), wood, false);
         }
 
         private bool OverlapsExistingBuilding(Vector2 center, Vector2 size)

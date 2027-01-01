@@ -1,6 +1,7 @@
 using HomeTownStory.CameraRig;
 using HomeTownStory.Character;
 using HomeTownStory.InputSystemBridge;
+using HomeTownStory.Systems;
 using HomeTownStory.TownSystem;
 using HomeTownStory.UI;
 using HomeTownStory.Vehicles;
@@ -33,6 +34,12 @@ namespace HomeTownStory.Core
         private Transform _vehiclesRoot;
         private InteriorManager _interiors;
         private Transform _lifeRoot;
+        private WeaponSystem _weapons;
+        private WantedSystem _wanted;
+        private PowerUpSystem _powerUps;
+        private MissionManager _missions;
+        private DayNightWeatherSystem _weather;
+        private PlotBuilderSystem _plotBuilder;
 
         private void Awake()
         {
@@ -130,6 +137,14 @@ namespace HomeTownStory.Core
                 foreach (var vs in pack.vehicleSpawns)
                     VehicleSpawnerAndVisuals.SpawnVehicle(vs, _vehiclesRoot);
             }
+            // Phase 5 Full Vehicle Fleet with DISTINCT physics profiles!
+            SpecialVehicleController.SpawnSpecial(VehicleKind.AutoRickshaw, new Vector3(11f, 0f, -14f), 90f, _vehiclesRoot);
+            SpecialVehicleController.SpawnSpecial(VehicleKind.Tractor, new Vector3(-12f, 0f, -14f), 0f, _vehiclesRoot);
+            SpecialVehicleController.SpawnSpecial(VehicleKind.Boat, new Vector3(-12f, 0.2f, 56f), 0f, _vehiclesRoot);
+            SpecialVehicleController.SpawnSpecial(VehicleKind.Helicopter, new Vector3(134f, 0f, 92f), 0f, _vehiclesRoot);
+            SpecialVehicleController.SpawnSpecial(VehicleKind.Plane, new Vector3(165f, 0f, -100f), 180f, _vehiclesRoot);
+            VehicleSpawnerAndVisuals.SpawnVehicle(new TownVehicleSpawnSpec { spawnId = "supercar_1", kind = VehicleKind.Supercar, position = new Vector3(18f, 0f, -8f), rotationY = 90f }, _vehiclesRoot);
+            VehicleSpawnerAndVisuals.SpawnVehicle(new TownVehicleSpawnSpec { spawnId = "superbike_1", kind = VehicleKind.Superbike, position = new Vector3(-18f, 0f, -8f), rotationY = 0f }, _vehiclesRoot);
 
             // Spawn player
             if (_player == null)
@@ -177,16 +192,35 @@ namespace HomeTownStory.Core
                     publicSpots.Add(new Vector3(b.centerXZ.x, 0f, b.centerXZ.y - b.sizeXZ.y * 0.5f - 4f));
                 }
             }
-            NPCSpawner.SpawnTownNPCs(_lifeRoot, publicSpots, 24);
+            NPCSpawner.SpawnTownNPCs(_lifeRoot, publicSpots, _player, 24);
             TrafficManager.SpawnTraffic(_lifeRoot, _player);
             AnimalSpawner.SpawnAnimals(_lifeRoot, publicSpots, _player);
 
-            // Touch controls & HUD
+            // Phases 3–6 Core Systems
+            if (_weapons == null) _weapons = gameObject.AddComponent<WeaponSystem>();
+            _weapons.Initialize(_player);
+
+            if (_wanted == null) _wanted = gameObject.AddComponent<WantedSystem>();
+            _wanted.Initialize(_player);
+
+            if (_powerUps == null) _powerUps = gameObject.AddComponent<PowerUpSystem>();
+            _powerUps.Initialize(_player, publicSpots);
+
+            if (_missions == null) _missions = gameObject.AddComponent<MissionManager>();
+            _missions.Initialize(_player);
+
+            if (_weather == null) _weather = gameObject.AddComponent<DayNightWeatherSystem>();
+            _weather.Initialize(_player);
+
+            if (_plotBuilder == null) _plotBuilder = gameObject.AddComponent<PlotBuilderSystem>();
+            _plotBuilder.Initialize(_player);
+
+            // Touch controls & minimal GTA VC HUD (vector radar map + Settings menu)
             if (_touchUI == null) _touchUI = TouchControlsUI.Create(_player);
             else _touchUI.SetPlayer(_player);
 
-            if (_hud == null) _hud = Phase1HUD.Create(_player, pack, OpenCustomizationInGame);
-            else _hud.SetTownInfo(pack);
+            if (_hud == null) _hud = Phase1HUD.Create(_player, pack, _worldBuilder.AllRenderedRoads, _worldBuilder.AllPlacedBuildings, OpenCustomizationInGame, StartGameWithTown);
+            else _hud.UpdateTownData(pack, _worldBuilder.AllRenderedRoads, _worldBuilder.AllPlacedBuildings);
 
             SetGameplayActive(true);
         }

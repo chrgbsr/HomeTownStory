@@ -69,6 +69,22 @@ namespace HomeTownStory.Vehicles
             Rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
         }
 
+        public virtual void ApplyDamage(float amount)
+        {
+            health -= amount;
+            if (health <= 60f && health > 30f && Random.value < 0.25f)
+                HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(transform.position + Vector3.up * 1.4f, Palette.ShadowSlate, 2); // Smoke
+            else if (health <= 30f && health > 0f && Random.value < 0.35f)
+                HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(transform.position + Vector3.up * 1.4f, Palette.AccentMarigold, 2); // Fire
+            if (health <= 0f)
+            {
+                AudioManager.Instance?.PlayCrash(1f);
+                HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(transform.position + Vector3.up, Palette.CarRed, 12);
+                if (HasDriver) Driver.KnockOffVehicle(Vector3.up * 9f - transform.forward * 6f, 20f);
+                Respawn();
+            }
+        }
+
         public virtual void Respawn()
         {
             health = maxHealth;
@@ -97,8 +113,8 @@ namespace HomeTownStory.Vehicles
             Vector3 hitPt = collision.contactCount > 0 ? collision.GetContact(0).point : transform.position;
             SpawnCartoonSparks(hitPt, Mathf.RoundToInt(Mathf.Lerp(4f, 10f, intensity)));
 
-            // Damage vehicle slightly
-            health = Mathf.Max(10f, health - intensity * 18f);
+            // Damage vehicle slightly (GTA-style smoke/fire/explosion/respawn)
+            ApplyDamage(intensity * 18f);
 
             // High-speed impact with building or another vehicle: tumble vehicle & eject rider!
             bool highSpeed = impactKmh >= crashEjectSpeedKmh;

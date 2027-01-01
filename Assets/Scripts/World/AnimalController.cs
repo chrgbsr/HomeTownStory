@@ -5,25 +5,38 @@ using UnityEngine;
 
 namespace HomeTownStory.World
 {
-    public enum AnimalKind
-    {
-        Cow,
-        Goat,
-        Dog
-    }
+    public enum AnimalKind { Cow, Goat, Dog }
 
+    /// <summary>
+    /// Physics-enabled farm & town animals (Cows, Goats, friendly Dogs).
+    /// Reacts to player/vehicle bumps with real Rigidbody physics!
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
     public class AnimalAgent : MonoBehaviour
     {
         public AnimalKind kind;
         public Vector3 homePosition;
-        public float wanderRadius = 18f;
-        public float moveSpeed = 1.6f;
+        public float wanderRadius = 20f;
+        public float moveSpeed = 1.8f;
         public Transform tailPivot;
         public PlayerController friendlyTarget;
+        public bool isMissionGoat;
 
+        private Rigidbody _rb;
         private Vector3 _target;
         private float _waitTimer;
         private float _phase;
+        private float _stunTimer;
+
+        private void Awake()
+        {
+            _rb = GetComponent<Rigidbody>();
+            _rb.mass = kind == AnimalKind.Cow ? 320f : 42f;
+            _rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            var col = GetComponent<BoxCollider>();
+            col.size = kind == AnimalKind.Cow ? new Vector3(0.9f, 1.3f, 1.9f) : new Vector3(0.55f, 0.85f, 1.1f);
+            col.center = new Vector3(0f, col.size.y * 0.5f, 0f);
+        }
 
         private void Start()
         {
@@ -31,41 +44,76 @@ namespace HomeTownStory.World
             PickNextTarget();
         }
 
+        public void Bump(Vector3 vel)
+        {
+            _stunTimer = 0.85f;
+#if UNITY_6000_0_OR_NEWER
+            _rb.linearVelocity = vel;
+#else
+            _rb.velocity = vel;
+#endif
+            AudioManager.Instance?.PlayCrash(0.22f);
+        }
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            var veh = collision.collider.GetComponentInParent<HomeTownStory.Vehicles.VehicleBase>();
+            if (veh != null && veh.CurrentSpeedKmh > 12f)
+            {
+                Vector3 d = (transform.position - veh.transform.position).normalized + Vector3.up * 0.55f;
+                Bump(d * Mathf.Clamp(veh.CurrentSpeedKmh * 0.2f, 4f, 10f));
+            }
+        }
+
         private void Update()
         {
             _phase += Time.deltaTime * 6f;
             if (tailPivot != null)
-                tailPivot.localRotation = Quaternion.Euler(0f, Mathf.Sin(_phase * (kind == AnimalKind.Dog ? 2.1f : 0.7f)) * 22f, 0f);
+                tailPivot.localRotation = Quaternion.Euler(0f, Mathf.Sin(_phase * (kind == AnimalKind.Dog ? 2.4f : 0.7f)) * 22f, 0f);
 
-            // Friendly dog gently follows player when nearby!
-            if (kind == AnimalKind.Dog && friendlyTarget != null)
+            if (_stunTimer > 0f) { _stunTimer -= Time.deltaTime; return; }
+
+            if (isMissionGoat && friendlyTarget != null)
             {
-                float dp = Vector3.Distance(transform.position, friendlyTarget.transform.position);
-                if (dp > 3.2f && dp < 20f)
+                float d = Vector3.Distance(transform.position, friendlyTarget.transform.position);
+                if (d < 2.6f)
                 {
-                    Vector3 toP = friendlyTarget.transform.position - transform.position; toP.y = 0f;
-                    transform.position += toP.normalized * (3.6f * Time.deltaTime);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toP), Time.deltaTime * 7f);
+                    HomeTownStory.Systems.MissionManager.Instance?.NotifyGoatCaught();
+                    isMissionGoat = false;
+                }
+                else if (d < 20f)
+                {
+                    Vector3 flee = (transform.position - friendlyTarget.transform.position); flee.y = 0f;
+                    Move(flee.normalized, 4.9f);
                     return;
                 }
             }
 
-            if (_waitTimer > 0f)
+            if (kind == AnimalKind.Dog && friendlyTarget != null)
             {
-                _waitTimer -= Time.deltaTime;
-                return;
+                float dp = Vector3.Distance(transform.position, friendlyTarget.transform.position);
+                if (dp > 3.2f && dp < 24f)
+                {
+                    Vector3 toP = friendlyTarget.transform.position - transform.position; toP.y = 0f;
+                    Move(toP.normalized, 4.0f);
+                    return;
+                }
             }
 
+            if (_waitTimer > 0f) { _waitTimer -= Time.deltaTime; return; }
             Vector3 to = _target - transform.position; to.y = 0f;
-            if (to.magnitude < 1.2f)
-            {
-                _waitTimer = Random.Range(2f, 5f);
-                PickNextTarget();
-                return;
-            }
+            if (to.magnitude < 1.5f) { _waitTimer = Random.Range(2f, 5f); PickNextTarget(); return; }
+            Move(to.normalized, moveSpeed);
+        }
 
-            transform.position += to.normalized * (moveSpeed * Time.deltaTime);
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), Time.deltaTime * 4f);
+        private void Move(Vector3 dir, float spd)
+        {
+#if UNITY_6000_0_OR_NEWER
+            _rb.linearVelocity = new Vector3(dir.x * spd, _rb.linearVelocity.y, dir.z * spd);
+#else
+            _rb.velocity = new Vector3(dir.x * spd, _rb.velocity.y, dir.z * spd);
+#endif
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * 5f);
         }
 
         private void PickNextTarget()
@@ -81,56 +129,50 @@ namespace HomeTownStory.World
         {
             var root = new GameObject("TownAnimals").transform;
             root.SetParent(parent, false);
-
-            AnimalKind[] order = { AnimalKind.Cow, AnimalKind.Dog, AnimalKind.Goat, AnimalKind.Cow, AnimalKind.Goat, AnimalKind.Dog, AnimalKind.Cow, AnimalKind.Goat, AnimalKind.Goat, AnimalKind.Dog };
+            AnimalKind[] order = { AnimalKind.Cow, AnimalKind.Dog, AnimalKind.Goat, AnimalKind.Cow, AnimalKind.Goat, AnimalKind.Dog, AnimalKind.Cow, AnimalKind.Goat, AnimalKind.Dog, AnimalKind.Goat };
             for (int i = 0; i < order.Length; i++)
             {
                 Vector3 pos = spots.Count > 0
-                    ? spots[i % spots.Count] + new Vector3(Random.Range(-10f, 10f), 0f, Random.Range(-10f, 10f))
-                    : new Vector3(Random.Range(-30f, 30f), 0f, Random.Range(-30f, 30f));
-
-                var go = BuildAnimal(order[i], i, root);
-                go.transform.position = pos;
-                var ag = go.GetComponent<AnimalAgent>();
-                ag.friendlyTarget = player;
+                    ? spots[i % spots.Count] + new Vector3(Random.Range(-10f, 10f), 0.1f, Random.Range(-10f, 10f))
+                    : new Vector3(Random.Range(-30f, 30f), 0.1f, Random.Range(-30f, 30f));
+                SpawnOne(root, order[i], pos, player, i);
             }
             return root;
         }
 
-        private static GameObject BuildAnimal(AnimalKind kind, int seed, Transform parent)
+        public static AnimalAgent SpawnOne(Transform parent, AnimalKind kind, Vector3 pos, PlayerController player, int seed)
         {
             var go = new GameObject($"Animal_{kind}_{seed}");
             go.transform.SetParent(parent, false);
+            go.transform.position = pos;
             var ag = go.AddComponent<AnimalAgent>();
             ag.kind = kind;
+            ag.friendlyTarget = player;
 
             Material bodyMat, spotMat, darkMat = Palette.CreateMaterial(Palette.TireDark, 0.1f);
-
             if (kind == AnimalKind.Cow)
             {
-                ag.moveSpeed = 1.15f; ag.wanderRadius = 16f;
+                ag.moveSpeed = 1.2f; ag.wanderRadius = 16f;
                 bodyMat = Palette.CreateMaterial(Palette.WallCream, 0.1f);
                 spotMat = Palette.CreateMaterial(Palette.TrunkBrown, 0.1f);
                 Block(go.transform, new Vector3(0f, 0.95f, 0f), new Vector3(0.85f, 0.80f, 1.75f), bodyMat);
                 Block(go.transform, new Vector3(0.18f, 1.05f, 0.25f), new Vector3(0.55f, 0.45f, 0.65f), spotMat);
                 Block(go.transform, new Vector3(0f, 1.15f, 1.05f), new Vector3(0.52f, 0.52f, 0.55f), bodyMat);
-                Block(go.transform, new Vector3(-0.28f, 1.42f, 1.0f), new Vector3(0.10f, 0.24f, 0.10f), darkMat);
-                Block(go.transform, new Vector3(0.28f, 1.42f, 1.0f), new Vector3(0.10f, 0.24f, 0.10f), darkMat);
                 Legs(go.transform, 0.28f, 0.58f, 0.30f, 0.62f, 0.18f, bodyMat);
                 ag.tailPivot = Tail(go.transform, new Vector3(0f, 1.05f, -0.90f), new Vector3(0.08f, 0.55f, 0.08f), spotMat);
             }
             else if (kind == AnimalKind.Goat)
             {
-                ag.moveSpeed = 2.0f; ag.wanderRadius = 22f;
+                ag.moveSpeed = 2.1f; ag.wanderRadius = 22f;
                 bodyMat = Palette.CreateMaterial(seed % 2 == 0 ? Palette.WallCream : Palette.ShadowSlate, 0.1f);
                 Block(go.transform, new Vector3(0f, 0.58f, 0f), new Vector3(0.46f, 0.46f, 0.95f), bodyMat);
                 Block(go.transform, new Vector3(0f, 0.78f, 0.58f), new Vector3(0.32f, 0.34f, 0.38f), bodyMat);
                 Legs(go.transform, 0.16f, 0.34f, 0.19f, 0.40f, 0.10f, bodyMat);
                 ag.tailPivot = Tail(go.transform, new Vector3(0f, 0.66f, -0.50f), new Vector3(0.08f, 0.20f, 0.08f), darkMat);
             }
-            else // Friendly town Dog
+            else
             {
-                ag.moveSpeed = 2.5f; ag.wanderRadius = 20f;
+                ag.moveSpeed = 2.6f; ag.wanderRadius = 20f;
                 bodyMat = Palette.CreateMaterial(Palette.WallSandstone, 0.15f);
                 Block(go.transform, new Vector3(0f, 0.48f, 0f), new Vector3(0.36f, 0.34f, 0.78f), bodyMat);
                 Block(go.transform, new Vector3(0f, 0.66f, 0.46f), new Vector3(0.30f, 0.28f, 0.32f), bodyMat);
@@ -138,7 +180,7 @@ namespace HomeTownStory.World
                 Legs(go.transform, 0.12f, 0.28f, 0.17f, 0.34f, 0.09f, bodyMat);
                 ag.tailPivot = Tail(go.transform, new Vector3(0f, 0.56f, -0.42f), new Vector3(0.07f, 0.30f, 0.07f), bodyMat);
             }
-            return go;
+            return ag;
         }
 
         private static void Legs(Transform p, float x, float z, float hHalf, float h, float w, Material m)

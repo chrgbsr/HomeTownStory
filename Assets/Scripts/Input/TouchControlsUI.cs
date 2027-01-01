@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using HomeTownStory.Character;
 using HomeTownStory.Core;
+using HomeTownStory.Systems;
 using HomeTownStory.World;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -93,7 +94,10 @@ namespace HomeTownStory.InputSystemBridge
             AudioManager.Instance?.PlayClick();
             IsEditLayoutMode = !IsEditLayoutMode;
             if (_layoutLabel != null)
+            {
                 _layoutLabel.text = IsEditLayoutMode ? "DONE" : "LAYOUT";
+                _layoutLabel.transform.parent.gameObject.SetActive(IsEditLayoutMode);
+            }
             if (!IsEditLayoutMode)
                 SaveManager.Save();
         }
@@ -140,6 +144,15 @@ namespace HomeTownStory.InputSystemBridge
             var sprintBtn = CreateGlassCircleBtn("Btn_Sprint", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-240f, 96f), 88f, "RUN", new Color(0.96f, 0.65f, 0.14f, 0.78f), circleSolid, font);
             AddHoldEvents(sprintBtn.gameObject, () => IsSprinting = true, () => IsSprinting = false, sprintBtn);
             RegisterMovable("Btn_Sprint", sprintBtn);
+
+            var attackBtn = CreateGlassCircleBtn("Btn_Attack", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-128f, 240f), 92f, "HIT", new Color(0.84f, 0.24f, 0.20f, 0.84f), circleSolid, font, 18);
+            attackBtn.GetComponent<Button>().onClick.AddListener(() => WeaponSystem.Instance?.TriggerAttack());
+            RegisterMovable("Btn_Attack", attackBtn);
+
+            var gunBtn = CreateGlassPillBtn("Btn_Weapon", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-246f, 198f), new Vector2(114f, 46f), "GUN", new Color(0.14f, 0.18f, 0.26f, 0.82f), pill, font, 13);
+            var gunLbl = gunBtn.GetComponentInChildren<Text>();
+            gunBtn.GetComponent<Button>().onClick.AddListener(() => { WeaponSystem.Instance?.CycleWeapon(); if (gunLbl != null && WeaponSystem.Instance != null) gunLbl.text = WeaponSystem.Instance.GetWeaponLabel(); });
+            RegisterMovable("Btn_Weapon", gunBtn);
 
             // --- VEHICLE PANEL ---
             _vehiclePanel = CreateRect("VehiclePanel", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
@@ -199,6 +212,7 @@ namespace HomeTownStory.InputSystemBridge
             var layoutBtn = CreateGlassPillBtn("Btn_Layout", root, new Vector2(1f, 1f), new Vector2(-80f, -108f), new Vector2(102f, 36f), "LAYOUT", new Color(0.12f, 0.15f, 0.22f, 0.72f), pill, font, 13);
             _layoutLabel = layoutBtn.GetComponentInChildren<Text>();
             layoutBtn.GetComponent<Button>().onClick.AddListener(ToggleLayoutEditMode);
+            layoutBtn.gameObject.SetActive(false); // Hidden from gameplay; toggled inside Settings menu!
         }
 
         private void RegisterMovable(string id, RectTransform rt)

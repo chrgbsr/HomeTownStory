@@ -37,6 +37,9 @@ namespace HomeTownStory.Character
         public VehicleBase NearbyVehicle { get; private set; }
         public bool IsSwimming { get; private set; }
         public bool IsClimbing { get; private set; }
+        public bool GodMode { get; set; }
+        public bool HasJetpack { get; set; }
+        public bool JetpackActive { get; private set; }
         public bool IsGrounded => _controller != null && _controller.isGrounded;
 
         public VoxelCharacterBuilder CharacterVisual { get; private set; }
@@ -190,16 +193,25 @@ namespace HomeTownStory.Character
             else
                 _jumpBufferTimer -= Time.deltaTime;
 
-            if (IsClimbing)
+            if (HasJetpack && TouchControlsUI.IsJumpingHeld)
             {
+                JetpackActive = true;
+                _velocity.y = 9.5f;
+                if (Random.value < 0.2f) HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(transform.position, Palette.AccentMarigold, 1);
+            }
+            else if (IsClimbing)
+            {
+                JetpackActive = false;
                 _velocity.y = moveInput.y * 4.5f;
             }
             else if (IsSwimming)
             {
+                JetpackActive = false;
                 _velocity.y = TouchControlsUI.IsJumpingHeld ? 3.5f : -0.6f;
             }
             else
             {
+                JetpackActive = false;
                 if (_jumpBufferTimer > 0f && _coyoteTimer > 0f)
                 {
                     _velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
@@ -414,6 +426,27 @@ namespace HomeTownStory.Character
         {
             if (other.name.StartsWith("Water_"))
                 IsSwimming = false;
+        }
+
+        public void ApplyDamage(float dmg)
+        {
+            if (GodMode) return;
+            float rem = dmg;
+            if (armour > 0f)
+            {
+                float abs = Mathf.Min(armour, rem * 0.6f);
+                armour = Mathf.Max(0f, armour - abs);
+                rem -= abs;
+            }
+            health = Mathf.Max(0f, health - rem);
+            if (health <= 0f)
+            {
+                // Respawn safely at town spawn (Hospital fee ₹50)
+                health = maxHealth;
+                SaveManager.Data.money = Mathf.Max(0, SaveManager.Data.money - 50);
+                Teleport(new Vector3(0f, 1.5f, -14f), 0f);
+                HomeTownStory.Systems.WantedSystem.Instance?.ClearWanted();
+            }
         }
 
         public void PersistStats()

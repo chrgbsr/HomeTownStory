@@ -31,8 +31,15 @@ namespace HomeTownStory.Vehicles
 
             var car = root.AddComponent<BlockyCarController>();
             car.vehicleId = spec.spawnId;
-            car.displayName = spec.kind == VehicleKind.Supercar ? "Blocky GT" : "Town Hatchback";
+            car.displayName = spec.kind == VehicleKind.Supercar ? "Vortex GT Supercar" : "Town Hatchback";
             car.kind = spec.kind;
+            if (spec.kind == VehicleKind.Supercar)
+            {
+                car.acceleration = 38f;
+                car.maxForwardSpeed = 42f;
+                car.steerSpeed = 126f;
+                car.grip = 12f;
+            }
 
             Material bodyMat = Palette.CreateMaterial(spec.kind == VehicleKind.Supercar ? Palette.CarYellow : Palette.CarRed, 0.45f, 0.1f);
             Material trimMat = Palette.CreateMaterial(Palette.TireDark, 0.18f);
@@ -90,8 +97,15 @@ namespace HomeTownStory.Vehicles
 
             var bike = root.AddComponent<BlockyBikeController>();
             bike.vehicleId = spec.spawnId;
-            bike.displayName = spec.kind == VehicleKind.Superbike ? "Voxel Racer" : "Town Bike";
+            bike.displayName = spec.kind == VehicleKind.Superbike ? "Apex 1000 Superbike" : "Town Bike";
             bike.kind = spec.kind;
+            if (spec.kind == VehicleKind.Superbike)
+            {
+                bike.acceleration = 46f;
+                bike.maxForwardSpeed = 46f;
+                bike.steerSpeed = 152f;
+                bike.leanAngle = 34f;
+            }
 
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
