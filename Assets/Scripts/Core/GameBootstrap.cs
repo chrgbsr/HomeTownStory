@@ -148,6 +148,12 @@ namespace HomeTownStory.Core
             VehicleSpawnerAndVisuals.SpawnVehicle(new TownVehicleSpawnSpec { spawnId = "superbike_1", kind = VehicleKind.Superbike, position = new Vector3(-18f, 0f, -8f), rotationY = 0f }, _vehiclesRoot);
             // Parked Police Station SUV with flashing lightbar (stealable!)
             PoliceVehicleController.SpawnPoliceSUV(new Vector3(-28f, 0f, 12f), 90f, _vehiclesRoot);
+            // Extra city vehicles spread around expanded Kushalgarh landmarks!
+            SpecialVehicleController.SpawnSpecial(VehicleKind.AutoRickshaw, new Vector3(-34f, 0f, -38f), 90f, _vehiclesRoot);
+            VehicleSpawnerAndVisuals.SpawnVehicle(new TownVehicleSpawnSpec { spawnId = "supercar_2", kind = VehicleKind.Supercar, position = new Vector3(46f, 0f, 22f), rotationY = 180f }, _vehiclesRoot);
+            VehicleSpawnerAndVisuals.SpawnVehicle(new TownVehicleSpawnSpec { spawnId = "superbike_2", kind = VehicleKind.Superbike, position = new Vector3(-42f, 0f, 34f), rotationY = 90f }, _vehiclesRoot);
+            VehicleSpawnerAndVisuals.SpawnVehicle(new TownVehicleSpawnSpec { spawnId = "car_2", kind = VehicleKind.Car, position = new Vector3(52f, 0f, -24f), rotationY = 0f }, _vehiclesRoot);
+            VehicleSpawnerAndVisuals.SpawnVehicle(new TownVehicleSpawnSpec { spawnId = "bike_2", kind = VehicleKind.Bike, position = new Vector3(22f, 0f, -68f), rotationY = 0f }, _vehiclesRoot);
 
             // Spawn player
             if (_player == null)

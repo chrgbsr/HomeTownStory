@@ -302,6 +302,13 @@ namespace HomeTownStory.UI
                 });
                 addBtn("CUSTOMIZE AVATAR", Palette.ButtonNeutral, () => { ToggleSettings(); _onCustomizeClicked?.Invoke(); });
                 addBtn("SAVE GAME", Palette.ButtonPositive, () => { _player?.PersistStats(); ShowSettingsTab(0); });
+                addBtn("RESTART GAME", Palette.ButtonDanger, () =>
+                {
+                    Time.timeScale = 1f;
+                    WantedSystem.Instance?.ClearWanted();
+                    SaveManager.Save();
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+                });
             }
             else if (tab == 1) // MISSIONS & MINI-GAMES
             {
@@ -353,7 +360,7 @@ namespace HomeTownStory.UI
             else if (tab == 5) // CREDITS (cleanly inside Settings > Credits!)
             {
                 var cr = MakeText("CreditsTxt", _settingsContent,
-                    "HOMETOWN STORY  —  v1.3.0\n\n" +
+                    "HOMETOWN STORY  —  v1.4.0\n\n" +
                     "Original 3D Open-World Action-Adventure (Unity 6 URP, Android)\n\n" +
                     "Map & Road Data:\n" +
                     "Map data © OpenStreetMap contributors (openstreetmap.org)\n\n" +

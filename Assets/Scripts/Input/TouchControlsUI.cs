@@ -45,6 +45,8 @@ namespace HomeTownStory.InputSystemBridge
         private GameObject _enterExitBtn;
         private GameObject _doorBtn;
         private Text _doorLabel;
+        private Text _gunLabel;
+        private GameObject _reloadBtn;
         private GameObject _uprightBtn;
         private Text _enterExitLabel;
         private Text _tiltLabel;
@@ -149,10 +151,15 @@ namespace HomeTownStory.InputSystemBridge
             attackBtn.GetComponent<Button>().onClick.AddListener(() => WeaponSystem.Instance?.TriggerAttack());
             RegisterMovable("Btn_Attack", attackBtn);
 
-            var gunBtn = CreateGlassPillBtn("Btn_Weapon", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-246f, 198f), new Vector2(114f, 46f), "GUN", new Color(0.14f, 0.18f, 0.26f, 0.82f), pill, font, 13);
-            var gunLbl = gunBtn.GetComponentInChildren<Text>();
-            gunBtn.GetComponent<Button>().onClick.AddListener(() => { WeaponSystem.Instance?.CycleWeapon(); if (gunLbl != null && WeaponSystem.Instance != null) gunLbl.text = WeaponSystem.Instance.GetWeaponLabel(); });
+            var gunBtn = CreateGlassPillBtn("Btn_Weapon", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-246f, 198f), new Vector2(126f, 46f), "PUNCH", new Color(0.14f, 0.18f, 0.26f, 0.82f), pill, font, 12);
+            _gunLabel = gunBtn.GetComponentInChildren<Text>();
+            gunBtn.GetComponent<Button>().onClick.AddListener(() => WeaponSystem.Instance?.CycleWeapon());
             RegisterMovable("Btn_Weapon", gunBtn);
+
+            var relBtn = CreateGlassCircleBtn("Btn_Reload", _onFootPanel.transform, new Vector2(1f, 0f), new Vector2(-334f, 198f), 50f, "R", new Color(0.20f, 0.56f, 0.88f, 0.82f), circleSolid, font, 17);
+            _reloadBtn = relBtn.gameObject;
+            relBtn.GetComponent<Button>().onClick.AddListener(() => WeaponSystem.Instance?.ReloadCurrentWeapon());
+            _reloadBtn.SetActive(false);
 
             // --- VEHICLE PANEL ---
             _vehiclePanel = CreateRect("VehiclePanel", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
@@ -264,6 +271,13 @@ namespace HomeTownStory.InputSystemBridge
                     _doorLabel.text = im.IsInsideInterior ? "EXIT" : $"ENTER {im.NearbyDoor.buildingName.ToUpperInvariant()}";
             }
 
+            if (_gunLabel != null && WeaponSystem.Instance != null)
+            {
+                _gunLabel.text = WeaponSystem.Instance.GetWeaponLabel();
+                if (_reloadBtn != null)
+                    _reloadBtn.SetActive(!inVehicle && WeaponSystem.Instance.CurrentWeapon != WeaponKind.Fist && WeaponSystem.Instance.CurrentWeapon != WeaponKind.Grenade);
+            }
+
             Vector2 move = _touchMove;
             Vector2 look = _touchLookBuffer;
             _touchLookBuffer = Vector2.zero;
@@ -293,6 +307,7 @@ namespace HomeTownStory.InputSystemBridge
                 IsJumpingHeld = kb.spaceKey.isPressed || IsJumpingHeld;
                 if (kb.eKey.wasPressedThisFrame) _enterExitQueued = true;
                 if (kb.cKey.wasPressedThisFrame) _camToggleQueued = true;
+                if (kb.rKey.wasPressedThisFrame && !inVehicle) WeaponSystem.Instance?.ReloadCurrentWeapon();
                 if (kb.hKey.wasPressedThisFrame && inVehicle)
                     AudioManager.Instance?.PlayHornForKind(_player.CurrentVehicle.kind);
             }

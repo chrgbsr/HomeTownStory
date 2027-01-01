@@ -87,7 +87,8 @@ namespace HomeTownStory.Vehicles
                 {
                     _fireCooldown = 2.6f;
                     AudioManager.Instance?.PlaySMG();
-                    WeaponSystem.SpawnComicBurst(transform.position + transform.forward * 2f, Palette.SunWarm, 2);
+                    Vector3 muzzle = transform.position + transform.forward * 2f + Vector3.down * 0.5f;
+                    WeaponSystem.SpawnTracer(muzzle, pPos + Vector3.up * 0.9f, Palette.SunWarm);
                     if (Random.value < 0.45f) chaseTarget.ApplyDamage(6f);
                 }
                 return;
@@ -116,9 +117,9 @@ namespace HomeTownStory.Vehicles
                 if (_fireCooldown <= 0f && dist < 48f)
                 {
                     _fireCooldown = 4.6f;
-                    AudioManager.Instance?.PlayExplosion();
                     Vector3 impact = pPos + new Vector3(Random.Range(-4.5f, 4.5f), 0.3f, Random.Range(-4.5f, 4.5f));
-                    WeaponSystem.SpawnComicBurst(impact, Palette.AccentMarigold, 10);
+                    WeaponSystem.SpawnTracer(transform.position + Vector3.up * 1.6f, impact, Palette.CarRed);
+                    WeaponSystem.SpawnExplosionAt(impact, 6.2f, 22f, false);
                     if (Vector3.Distance(impact, pPos) < 5.5f) chaseTarget.ApplyDamage(18f);
                 }
             }

@@ -128,6 +128,16 @@ namespace HomeTownStory.Character
             _actionTimer = _actionDuration;
         }
 
+        public void TriggerComboPunchAnim(int step)
+        {
+            _actionAnim = (step == 1) ? ActionAnim.PunchL : ActionAnim.PunchR;
+            _actionDuration = (step == 3) ? 0.44f : 0.28f;
+            _actionTimer = _actionDuration;
+            // Forward melee lunge for crisp punch impact feel!
+            if (_controller != null && _controller.enabled && !IsSwimming)
+                _controller.Move(transform.forward * (step == 3 ? 0.45f : 0.22f));
+        }
+
         public void TriggerShootAnim(bool heavy = false)
         {
             _actionAnim = ActionAnim.Shoot;
@@ -544,6 +554,22 @@ namespace HomeTownStory.Character
             vehicle.SetDriver(this);
         }
 
+        private Vector3 FindSafeVehicleExitPosition(VehicleBase v)
+        {
+            Vector3[] candidates = {
+                v.transform.position - v.transform.right * 2.4f + Vector3.up * 0.6f,
+                v.transform.position + v.transform.right * 2.4f + Vector3.up * 0.6f,
+                v.transform.position - v.transform.forward * 3.4f + Vector3.up * 0.6f,
+                v.transform.position + Vector3.up * 2.6f
+            };
+            foreach (var c in candidates)
+            {
+                if (!Physics.CheckSphere(c + Vector3.up * 0.5f, 0.42f))
+                    return c;
+            }
+            return candidates[candidates.Length - 1];
+        }
+
         public void ExitVehicle()
         {
             if (CurrentVehicle == null) return;
@@ -555,7 +581,7 @@ namespace HomeTownStory.Character
                 CharacterVisual.VisualRoot.gameObject.SetActive(true);
                 CharacterVisual.VisualRoot.localRotation = Quaternion.identity;
             }
-            Vector3 exitPos = v.transform.position - v.transform.right * 2.2f + Vector3.up * 0.6f;
+            Vector3 exitPos = FindSafeVehicleExitPosition(v);
             CurrentVehicle = null;
             Teleport(exitPos, v.transform.eulerAngles.y);
             _controller.enabled = true;

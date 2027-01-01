@@ -63,6 +63,7 @@ namespace HomeTownStory.TownSystem
             BuildClearedBuildings(pack.buildings, AllRenderedRoads);
             BuildOsmRealFootprints(pack.townId, AllRenderedRoads);
             BuildDenseStreetBlocks(AllRenderedRoads);
+            BuildCityLandmarksAndProps();
             BuildAirSeaHubs();
             BuildVillageMarkers(places);
             BuildElevationTerrain(pack.townId, WorldRadiusMeters);
@@ -232,10 +233,34 @@ namespace HomeTownStory.TownSystem
                     seg.transform.SetParent(roadsParent, false);
                     seg.transform.position = mid;
                     seg.transform.rotation = Quaternion.Euler(0f, angleY, 0f);
-                    seg.transform.localScale = new Vector3(road.width, 0.016f, len + road.width * 0.35f);
+                    seg.transform.localScale = new Vector3(road.width, 0.016f, len + road.width * 0.55f);
                     seg.GetComponent<Renderer>().sharedMaterial = asphaltMat;
                     Destroy(seg.GetComponent<Collider>());
                     seg.isStatic = true;
+
+                    // Seamless circular junction cap at road endpoints so ALL roads connect with zero corner gaps!
+                    if (i == 0 || i == road.pointsXZ.Count - 2 || len >= 8f)
+                    {
+                        var capA = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        capA.name = "RoadCap";
+                        capA.transform.SetParent(roadsParent, false);
+                        capA.transform.position = new Vector3(a.x, roadY - 0.001f, a.y);
+                        capA.transform.localScale = new Vector3(road.width * 1.02f, 0.008f, road.width * 1.02f);
+                        capA.GetComponent<Renderer>().sharedMaterial = asphaltMat;
+                        Destroy(capA.GetComponent<Collider>());
+                        capA.isStatic = true;
+                    }
+                    if (i == road.pointsXZ.Count - 2)
+                    {
+                        var capB = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        capB.name = "RoadCap";
+                        capB.transform.SetParent(roadsParent, false);
+                        capB.transform.position = new Vector3(b.x, roadY - 0.001f, b.y);
+                        capB.transform.localScale = new Vector3(road.width * 1.02f, 0.008f, road.width * 1.02f);
+                        capB.GetComponent<Renderer>().sharedMaterial = asphaltMat;
+                        Destroy(capB.GetComponent<Collider>());
+                        capB.isStatic = true;
+                    }
 
                     // Soft edge trim (flush with ground)
                     var shoulder = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -838,7 +863,7 @@ namespace HomeTownStory.TownSystem
             Material awningRed = GetSolidMat("awnRed", Palette.CarRed, 0.15f);
 
             int placed = 0;
-            const int maxStreetBuildings = 105;
+            const int maxStreetBuildings = 190;
             var rng = new System.Random(231990);
 
             foreach (var r in roads)
@@ -855,7 +880,7 @@ namespace HomeTownStory.TownSystem
                     if (len < 16f) continue;
 
                     Vector2 mid = (a + b) * 0.5f;
-                    if (mid.magnitude > 460f) continue;
+                    if (mid.magnitude > 760f) continue;
 
                     Vector2 dir = diff / len;
                     Vector2 right = new Vector2(dir.y, -dir.x);
@@ -936,6 +961,82 @@ namespace HomeTownStory.TownSystem
                         }
                     }
                 }
+            }
+        }
+
+        private void BuildCityLandmarksAndProps()
+        {
+            var root = new GameObject("CityExtraLandmarks").transform;
+            root.SetParent(_worldRoot, false);
+
+            Material stone = GetSolidMat("gateStone", Palette.WallSandstone, 0.14f);
+            Material cream = GetSolidMat("gateCream", Palette.WallCream, 0.16f);
+            Material gold = GetSolidMat("gateGold", Palette.AccentMarigold, 0.35f, true);
+            Material red = GetSolidMat("mandiRed", Palette.CarRed, 0.18f);
+            Material green = GetSolidMat("mandiGreen", Palette.SafehouseGreen, 0.18f);
+            Material roof = GetSolidMat("standRoof", Palette.RoofSlate, 0.16f);
+            Material trunk = GetSolidMat("palmTrunk", Palette.TrunkBrown, 0.1f);
+            Material leaf = GetSolidMat("palmLeaf", Palette.FoliageNeem, 0.12f);
+
+            // 1. Iconic Kushalgarh Archway Gate spanning the south main entry road!
+            var gate = new GameObject("KushalgarhGate").transform;
+            gate.SetParent(root, false);
+            gate.position = new Vector3(0f, 0f, -88f);
+            MakeChildBlock(gate, "PillarL", new Vector3(-9.5f, 5.5f, 0f), new Vector3(2.8f, 11f, 2.8f), stone, true);
+            MakeChildBlock(gate, "PillarR", new Vector3(9.5f, 5.5f, 0f), new Vector3(2.8f, 11f, 2.8f), stone, true);
+            MakeChildBlock(gate, "ArchBeam", new Vector3(0f, 10.6f, 0f), new Vector3(22.2f, 2.4f, 3.0f), cream, false);
+            MakeChildBlock(gate, "DomeL", new Vector3(-9.5f, 12.2f, 0f), new Vector3(3.2f, 2.4f, 3.2f), gold, false);
+            MakeChildBlock(gate, "DomeR", new Vector3(9.5f, 12.2f, 0f), new Vector3(3.2f, 2.4f, 3.2f), gold, false);
+            BillboardLabel.Attach(gate, "KUSHALGARH GATE", 14.5f, Palette.AccentMarigold, 140f);
+
+            // 2. Central Clock Tower Chowk Landmark
+            var tower = new GameObject("ClockTower").transform;
+            tower.SetParent(root, false);
+            tower.position = new Vector3(22f, 0f, 22f);
+            MakeChildBlock(tower, "Base", new Vector3(0f, 1.0f, 0f), new Vector3(6.2f, 2.0f, 6.2f), stone, true);
+            MakeChildBlock(tower, "Shaft", new Vector3(0f, 7.5f, 0f), new Vector3(3.4f, 11.5f, 3.4f), cream, true);
+            MakeChildBlock(tower, "DialN", new Vector3(0f, 11.5f, 1.78f), new Vector3(1.8f, 1.8f, 0.14f), gold, false);
+            MakeChildBlock(tower, "DialS", new Vector3(0f, 11.5f, -1.78f), new Vector3(1.8f, 1.8f, 0.14f), gold, false);
+            MakeChildBlock(tower, "Cap", new Vector3(0f, 14.2f, 0f), new Vector3(4.0f, 1.8f, 4.0f), roof, false);
+            BillboardLabel.Attach(tower, "CLOCK TOWER", 16.5f, Palette.AccentMarigold, 95f);
+
+            // 3. Colorful Sabzi Mandi (Vegetable & Fruit Market)
+            var mandi = new GameObject("SabziMandi").transform;
+            mandi.SetParent(root, false);
+            mandi.position = new Vector3(48f, 0f, -28f);
+            for (int m = 0; m < 4; m++)
+            {
+                float ox = (m - 1.5f) * 5.2f;
+                MakeChildBlock(mandi, "Crate", new Vector3(ox, 0.65f, 0f), new Vector3(3.6f, 1.3f, 2.2f), cream, true);
+                MakeChildBlock(mandi, "Canopy", new Vector3(ox, 2.9f, 0f), new Vector3(4.2f, 0.18f, 3.0f), (m % 2 == 0) ? green : red, false);
+            }
+            BillboardLabel.Attach(mandi, "SABZI MANDI", 4.6f, Palette.SafehouseGreen, 64f);
+
+            // 4. Auto-Rickshaw Stand Shelter
+            var autoStand = new GameObject("AutoStand").transform;
+            autoStand.SetParent(root, false);
+            autoStand.position = new Vector3(-34f, 0f, -38f);
+            MakeChildBlock(autoStand, "Roof", new Vector3(0f, 3.4f, 0f), new Vector3(12f, 0.35f, 5.2f), gold, false);
+            MakeChildBlock(autoStand, "PostL", new Vector3(-5.2f, 1.7f, 0f), new Vector3(0.35f, 3.4f, 0.35f), roof, true);
+            MakeChildBlock(autoStand, "PostR", new Vector3(5.2f, 1.7f, 0f), new Vector3(0.35f, 3.4f, 0.35f), roof, true);
+            BillboardLabel.Attach(autoStand, "AUTO STAND", 4.8f, Palette.AccentMarigold, 58f);
+
+            // 5. Tall Palm Trees along main boulevard & ponds
+            Vector3[] palms = {
+                new Vector3(-12f, 0f, -72f), new Vector3(12f, 0f, -72f),
+                new Vector3(-12f, 0f, -44f), new Vector3(12f, 0f, -44f),
+                new Vector3(40f, 0f, 52f), new Vector3(-40f, 0f, 52f),
+                new Vector3(95f, 0f, 36f), new Vector3(-95f, 0f, 24f)
+            };
+            foreach (var p in palms)
+            {
+                var pt = new GameObject("PalmTree").transform;
+                pt.SetParent(root, false);
+                pt.position = p;
+                MakeChildBlock(pt, "Trunk", new Vector3(0f, 4.4f, 0f), new Vector3(0.45f, 8.8f, 0.45f), trunk, true);
+                MakeChildBlock(pt, "Frond1", new Vector3(0f, 8.9f, 0f), new Vector3(4.6f, 0.25f, 1.1f), leaf, false);
+                MakeChildBlock(pt, "Frond2", new Vector3(0f, 8.9f, 0f), new Vector3(1.1f, 0.25f, 4.6f), leaf, false);
+                MakeChildBlock(pt, "Crown", new Vector3(0f, 9.5f, 0f), new Vector3(2.2f, 0.6f, 2.2f), leaf, false);
             }
         }
 

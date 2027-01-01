@@ -45,7 +45,9 @@ namespace HomeTownStory.World
             "श्रीनाथ कंप्यूटर्स पे आज वाई-फाई फ़ास्ट चल रहा है!",
             "अरे रुक जा, पहले मेरी सेल्फी तो ले ले!",
             "बाज़ार में आज भीड़ है, समोसा बचा लेना!",
-            "कुशलगढ़ का हीरो लग रहा है तू, बिना स्टंट के!"
+            "कुशलगढ़ का हीरो लग रहा है तू, बिना स्टंट के!",
+            "भाई तेरे बाल ऐसे क्यों हैं जैसे बकरी चबा गई हो?",
+            "अरे ओए! ज़िंदगी में कुछ और काम नहीं है क्या?"
         };
         private static readonly string[] FriendlyHindiFemale =
         {
@@ -54,36 +56,43 @@ namespace HomeTownStory.World
             "इतनी तेज़ क्यों चला रहे हो, शादी में जाना है क्या?",
             "राम राम सा, आज मौसम बड़ा फिल्मी है!",
             "मेरा फ़ोन चार्जर कहाँ रख दिया रे?",
-            "ओए जरा धीरे चलो, चप्पल टूट जाएगी!"
+            "ओए जरा धीरे चलो, चप्पल टूट जाएगी!",
+            "देखो देखो, नकली सलमान खान घूम रहा है!",
+            "अरे भैया, जरा साइड से निकलो!"
         };
         private static readonly string[] HitHindiMale =
         {
             "अरे मत मारो भाईसाहब!",
             "ओए कुत्ते कमीने, देख के चल!",
-            "तेरी तो… रुक जा अभी बताता हूँ!",
-            "ओए पागल है क्या, मेरा चश्मा टूट गया!",
-            "बच के निकल, पूरा मोहल्ला बुला रहा हूँ!",
-            "अरे बाप रे, हड्डी तोड़ दी रे!"
+            "तेरी माँ की... रुक जा साले अभी बताता हूँ!",
+            "ओए पागल है क्या, मेरा चश्मा टूट गया रे!",
+            "बच के निकल बे, पूरा मोहल्ला बुला रहा हूँ!",
+            "अरे बाप रे, हड्डी तोड़ दी कमीने!",
+            "भाग साले, वरना चप्पल उड़ा के मारूँगा!",
+            "ओए हरामखोर, हॉस्पिटल का बिल तू भरेगा?"
         };
         private static readonly string[] HitHindiFemale =
         {
             "अरे मत मारो भाईसाहब, पुलिस बुलाऊँगी!",
-            "ओए कमीने, देख के चला कर!",
+            "ओए कुत्ते कमीने, देख के चला कर!",
             "हाय राम, मेरा दुपट्टा खराब कर दिया!",
-            "ओए बदतमीज़, दिमाग खराब है क्या?"
+            "ओए बदतमीज़, तेरा दिमाग घुटने में है क्या?",
+            "रुक जा साले, अभी चप्पल निकालती हूँ!"
         };
         private static readonly string[] PoliceHindi =
         {
-            "ओए पकड़ इसको, भागने ना पाए!",
-            "रुक जा साले, आज तेरा चालान कटेगा!",
-            "लाठी लाओ रे, ये बहुत तेज़ भाग रहा है!",
+            "ओए पकड़ इसकी, भागने ना पाए!",
+            "रुक जा साले कमीने, आज तेरा चालान कटेगा!",
+            "लाठी लाओ रे, ये कुत्ता बहुत तेज़ भाग रहा है!",
             "घेर लो इसको, गाड़ी ठोक दे!",
-            "हाथ ऊपर कर, वरना सीधा जेल!"
+            "हाथ ऊपर कर बे, वरना सीधा जेल!",
+            "ओए भागा क्यों रे, डर गया क्या?"
         };
         private static readonly string[] ZombieHindi =
         {
             "चाय… और समोसा चाहिए!",
-            "अरे भाई… मेरी रिचार्ज खत्म हो गई!"
+            "अरे भाई… मेरी रिचार्ज खत्म हो गई!",
+            "साले… मेरा दिमाग मत खा!"
         };
 
         private void Awake()
@@ -238,8 +247,8 @@ namespace HomeTownStory.World
                         _attackCooldown = 1.15f;
                         AudioManager.Instance?.PlayPistol();
                         visual?.TriggerMuzzleFlash();
-                        if (visual?.MuzzlePoint != null)
-                            HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(visual.MuzzlePoint.position, Palette.SunWarm, 2);
+                        Vector3 mz = visual?.MuzzlePoint != null ? visual.MuzzlePoint.position : (transform.position + Vector3.up * 1.25f + transform.forward * 0.8f);
+                        HomeTownStory.Systems.WeaponSystem.SpawnTracer(mz, playerRef.transform.position + Vector3.up * 1.1f, Palette.SunWarm);
                         // Moderate hit chance so player can dodge/run behind buildings!
                         if (Random.value < 0.55f) playerRef.ApplyDamage(8f);
                     }

@@ -177,10 +177,7 @@ namespace HomeTownStory.Systems
                     break;
                 case PowerUpKind.AmmoCrate:
                     AudioManager.Instance?.PlayClick();
-                    if (WeaponSystem.Instance != null)
-                        foreach (var w in WeaponSystem.Instance.OwnedWeapons)
-                            if (w != WeaponKind.Fist)
-                                WeaponSystem.Instance.Ammo[w] = (WeaponSystem.Instance.Ammo.ContainsKey(w) ? WeaponSystem.Instance.Ammo[w] : 0) + 40;
+                    WeaponSystem.Instance?.AddAmmoToOwned(40);
                     ActiveBanner = "+40 AMMO!";
                     break;
                 case PowerUpKind.Speed:
