@@ -374,6 +374,14 @@ namespace HomeTownStory.TownSystem
             Material tankMat = GetSolidMat("tank", Palette.TireDark, 0.35f);
             Material awningRed = GetSolidMat("awnRed", Palette.CarRed, 0.15f);
             Material awningGold = GetSolidMat("awnGold", Palette.AccentMarigold, 0.15f);
+            Material redCrossMat = GetSolidMat("redCross", Palette.HealthRed, 0.35f);
+            Material grassMat = GetTexturedMat("parkGrass", Palette.GrassPatch, ProceduralVisuals.GetGrassTexture(), new Vector2(6f, 6f), 0.08f);
+            Material whiteLineMat = GetSolidMat("whiteLine", Palette.TextPrimary, 0.18f);
+            Material waterMat = GetSolidMat("fountainWater", Palette.WaterPond, 0.8f);
+            Material saffronMat = GetSolidMat("saffron", Palette.AccentMarigold, 0.25f, true);
+
+            // Add zebra crossings & festive bazaar bunting on main intersection
+            BuildIntersectionDetails(roads);
 
             foreach (var raw in buildings)
             {
@@ -385,7 +393,7 @@ namespace HomeTownStory.TownSystem
                     bool foundClear = false;
                     for (int ring = 1; ring <= 8 && !foundClear; ring++)
                     {
-                        float step = ring * 6f;
+                        float step = ring * 7f;
                         for (int a = 0; a < 12; a++)
                         {
                             float ang = (a / 12f) * Mathf.PI * 2f;
@@ -414,6 +422,28 @@ namespace HomeTownStory.TownSystem
                 root.SetParent(bldParent, false);
                 root.position = new Vector3(spec.centerXZ.x, 0f, spec.centerXZ.y);
                 root.rotation = Quaternion.Euler(0f, spec.rotationY, 0f);
+
+                // --- SPECIAL LANDMARK ARCHITECTURES ---
+                if (spec.category == BuildingCategory.Stadium)
+                {
+                    BuildStadium(root, spec, grassMat, whiteLineMat, roofMat, saffronMat);
+                    continue;
+                }
+                if (spec.category == BuildingCategory.Park)
+                {
+                    BuildPublicPark(root, spec, grassMat, waterMat, doorMat, saffronMat);
+                    continue;
+                }
+                if (spec.category == BuildingCategory.Temple)
+                {
+                    BuildTemple(root, spec, saffronMat);
+                    continue;
+                }
+                if (spec.category == BuildingCategory.PetrolPump)
+                {
+                    BuildPetrolPump(root, spec, awningRed, awningGold, whiteLineMat);
+                    continue;
+                }
 
                 Color wallColor = Palette.GetBuildingWallColor(spec.colorIndex);
                 if (spec.category == BuildingCategory.Safehouse) wallColor = Palette.WallCream;
@@ -521,13 +551,147 @@ namespace HomeTownStory.TownSystem
                             turret.transform.SetParent(root, false);
                             turret.transform.localPosition = new Vector3(
                                 cx * (spec.sizeXZ.x * 0.48f), spec.height * 0.65f, cz * (spec.sizeXZ.y * 0.48f));
-                            turret.transform.localScale = new Vector3(2.9f, spec.height * 1.38f, 2.9f);
+                            turret.transform.localScale = new Vector3(3.6f, spec.height * 1.4f, 3.6f);
                             turret.GetComponent<Renderer>().sharedMaterial = GetSolidMat("fortTurret", Palette.WallTerracotta, 0.12f);
                             turret.isStatic = true;
                         }
                     }
                 }
+                else if (spec.category == BuildingCategory.Hospital)
+                {
+                    // Bold Red Cross hospital emblem on facade
+                    MakeChildBlock(root, "CrossV", new Vector3(0f, spec.height - 1.5f, -spec.sizeXZ.y * 0.5f - 0.18f), new Vector3(0.65f, 2.2f, 0.14f), redCrossMat);
+                    MakeChildBlock(root, "CrossH", new Vector3(0f, spec.height - 1.5f, -spec.sizeXZ.y * 0.5f - 0.18f), new Vector3(2.2f, 0.65f, 0.14f), redCrossMat);
+                }
+                else if (spec.category == BuildingCategory.BusStand)
+                {
+                    // Parked colorful Rajasthan town bus right in the bay!
+                    Material busBody = GetSolidMat("busBody", Palette.CarRed, 0.35f);
+                    Material busTop = GetSolidMat("busTop", Palette.WallCream, 0.25f);
+                    MakeChildBlock(root, "ParkedBus", new Vector3(-4f, 1.55f, -spec.sizeXZ.y * 0.5f - 4.2f), new Vector3(8.5f, 2.6f, 2.6f), busBody);
+                    MakeChildBlock(root, "ParkedBusTop", new Vector3(-4f, 3.0f, -spec.sizeXZ.y * 0.5f - 4.2f), new Vector3(8.6f, 0.4f, 2.65f), busTop);
+                }
             }
+        }
+
+        private void BuildIntersectionDetails(List<TownRoadSegment> roads)
+        {
+            var detailRoot = new GameObject("StreetDetails").transform;
+            detailRoot.SetParent(_worldRoot, false);
+            Material whiteMat = GetSolidMat("zebra", Palette.TextPrimary, 0.15f);
+            Material flagGold = GetSolidMat("flagGold", Palette.AccentMarigold, 0.25f, true);
+            Material flagRed = GetSolidMat("flagRed", Palette.CarRed, 0.25f);
+
+            // Zebra crosswalk stripes around central Kushalgarh junction
+            for (int i = -3; i <= 3; i++)
+            {
+                MakeChildBlock(detailRoot, "ZebraN", new Vector3(i * 1.9f, 0.025f, 9.5f), new Vector3(0.9f, 0.008f, 3.0f), whiteMat);
+                MakeChildBlock(detailRoot, "ZebraS", new Vector3(i * 1.9f, 0.025f, -9.5f), new Vector3(0.9f, 0.008f, 3.0f), whiteMat);
+                MakeChildBlock(detailRoot, "ZebraE", new Vector3(9.5f, 0.025f, i * 1.9f), new Vector3(3.0f, 0.008f, 0.9f), whiteMat);
+                MakeChildBlock(detailRoot, "ZebraW", new Vector3(-9.5f, 0.025f, i * 1.9f), new Vector3(3.0f, 0.008f, 0.9f), whiteMat);
+            }
+
+            // Festive Main Bazaar marigold bunting flag strings overhead
+            for (int row = 0; row < 3; row++)
+            {
+                float x = 18f + row * 16f;
+                for (int f = -4; f <= 4; f++)
+                {
+                    MakeChildBlock(detailRoot, "Bunting", new Vector3(x, 6.2f, f * 1.6f), new Vector3(0.2f, 0.65f, 0.65f), (f % 2 == 0) ? flagGold : flagRed);
+                }
+            }
+        }
+
+        private void BuildStadium(Transform root, TownBuildingSpec spec, Material turf, Material lineMat, Material standMat, Material glowMat)
+        {
+            // Big lush cricket / football ground (flat, drivable, walkable!)
+            MakeChildBlock(root, "Turf", new Vector3(0f, 0.015f, 0f), new Vector3(spec.sizeXZ.x, 0.03f, spec.sizeXZ.y), turf, false);
+            MakeChildBlock(root, "CricketPitch", new Vector3(0f, 0.035f, 0f), new Vector3(14f, 0.02f, 4.2f), GetSolidMat("pitch", Palette.WallSandstone, 0.08f), false);
+            MakeChildBlock(root, "MidLine", new Vector3(0f, 0.036f, 0f), new Vector3(0.4f, 0.02f, spec.sizeXZ.y * 0.85f), lineMat, false);
+
+            // Spectator stands on North & South sides
+            MakeChildBlock(root, "StandN", new Vector3(0f, 2.8f, spec.sizeXZ.y * 0.5f + 2.6f), new Vector3(spec.sizeXZ.x * 0.88f, 5.6f, 5.5f), standMat, true);
+            MakeChildBlock(root, "StandS", new Vector3(0f, 2.8f, -spec.sizeXZ.y * 0.5f - 2.6f), new Vector3(spec.sizeXZ.x * 0.88f, 5.6f, 5.5f), standMat, true);
+
+            // 4 tall stadium floodlight towers
+            for (int cx = -1; cx <= 1; cx += 2)
+            {
+                for (int cz = -1; cz <= 1; cz += 2)
+                {
+                    Vector3 basePos = new Vector3(cx * (spec.sizeXZ.x * 0.48f), 0f, cz * (spec.sizeXZ.y * 0.48f));
+                    MakeChildBlock(root, "Tower", basePos + new Vector3(0f, 9f, 0f), new Vector3(0.8f, 18f, 0.8f), standMat, true);
+                    MakeChildBlock(root, "FloodLamp", basePos + new Vector3(0f, 18.2f, 0f), new Vector3(3.2f, 1.4f, 1.2f), glowMat, false);
+                }
+            }
+            AddSignText(root, spec.displayName, 14f, Palette.SafehouseGreen);
+        }
+
+        private void BuildPublicPark(Transform root, TownBuildingSpec spec, Material turf, Material waterMat, Material woodMat, Material goldMat)
+        {
+            MakeChildBlock(root, "ParkTurf", new Vector3(0f, 0.015f, 0f), new Vector3(spec.sizeXZ.x, 0.03f, spec.sizeXZ.y), turf, false);
+            Material pathMat = GetSolidMat("parkPath", Palette.SidewalkStone, 0.1f);
+            MakeChildBlock(root, "WalkEW", new Vector3(0f, 0.025f, 0f), new Vector3(spec.sizeXZ.x * 0.95f, 0.02f, 3.2f), pathMat, false);
+            MakeChildBlock(root, "WalkNS", new Vector3(0f, 0.025f, 0f), new Vector3(3.2f, 0.02f, spec.sizeXZ.y * 0.95f), pathMat, false);
+
+            // Central water fountain
+            MakeChildBlock(root, "FountainRim", new Vector3(0f, 0.45f, 0f), new Vector3(6.2f, 0.9f, 6.2f), pathMat, true);
+            MakeChildBlock(root, "FountainWater", new Vector3(0f, 0.92f, 0f), new Vector3(5.2f, 0.15f, 5.2f), waterMat, false);
+            MakeChildBlock(root, "FountainSpire", new Vector3(0f, 1.9f, 0f), new Vector3(0.9f, 2.2f, 0.9f), goldMat, false);
+
+            // Benches
+            MakeChildBlock(root, "Bench1", new Vector3(-7f, 0.45f, 5f), new Vector3(3.2f, 0.6f, 0.9f), woodMat, true);
+            MakeChildBlock(root, "Bench2", new Vector3(7f, 0.45f, -5f), new Vector3(3.2f, 0.6f, 0.9f), woodMat, true);
+            AddSignText(root, spec.displayName, 6.5f, Palette.SafehouseGreen);
+        }
+
+        private void BuildTemple(Transform root, TownBuildingSpec spec, Material saffronMat)
+        {
+            Material stoneMat = GetSolidMat("templeStone", Palette.WallCream, 0.18f);
+            Material baseMat = GetSolidMat("templeBase", Palette.WallSandstone, 0.14f);
+            // Raised stepped platform (isProtected = true)
+            MakeChildBlock(root, "Plinth", new Vector3(0f, 1.0f, 0f), new Vector3(spec.sizeXZ.x, 2.0f, spec.sizeXZ.y), baseMat, true);
+            MakeChildBlock(root, "Sanctum", new Vector3(0f, 4.4f, 0f), new Vector3(spec.sizeXZ.x * 0.68f, 4.8f, spec.sizeXZ.y * 0.68f), stoneMat, true);
+            // Stepped Shikhara spire
+            MakeChildBlock(root, "Spire1", new Vector3(0f, 7.6f, 0f), new Vector3(spec.sizeXZ.x * 0.50f, 2.2f, spec.sizeXZ.y * 0.50f), stoneMat, false);
+            MakeChildBlock(root, "Spire2", new Vector3(0f, 9.6f, 0f), new Vector3(spec.sizeXZ.x * 0.34f, 2.0f, spec.sizeXZ.y * 0.34f), baseMat, false);
+            MakeChildBlock(root, "Spire3", new Vector3(0f, 11.4f, 0f), new Vector3(spec.sizeXZ.x * 0.18f, 1.8f, spec.sizeXZ.y * 0.18f), saffronMat, false);
+            MakeChildBlock(root, "FlagPole", new Vector3(0f, 13.6f, 0f), new Vector3(0.20f, 3.0f, 0.20f), saffronMat, false);
+            MakeChildBlock(root, "Dhwaj", new Vector3(0.95f, 14.5f, 0f), new Vector3(1.8f, 0.9f, 0.12f), saffronMat, false);
+            AddSignText(root, spec.displayName, 16.5f, Palette.AccentMarigold);
+        }
+
+        private void BuildPetrolPump(Transform root, TownBuildingSpec spec, Material redMat, Material goldMat, Material whiteMat)
+        {
+            MakeChildBlock(root, "Canopy", new Vector3(0f, 4.6f, 0f), new Vector3(spec.sizeXZ.x, 0.7f, spec.sizeXZ.y), whiteMat, false);
+            MakeChildBlock(root, "CanopyBand", new Vector3(0f, 4.95f, 0f), new Vector3(spec.sizeXZ.x + 0.2f, 0.35f, spec.sizeXZ.y + 0.2f), redMat, false);
+            MakeChildBlock(root, "PillarL", new Vector3(-spec.sizeXZ.x * 0.38f, 2.3f, 0f), new Vector3(0.7f, 4.6f, 0.7f), whiteMat, true);
+            MakeChildBlock(root, "PillarR", new Vector3(spec.sizeXZ.x * 0.38f, 2.3f, 0f), new Vector3(0.7f, 4.6f, 0.7f), whiteMat, true);
+            MakeChildBlock(root, "Pump1", new Vector3(-2.5f, 1.1f, 0f), new Vector3(0.9f, 2.2f, 0.8f), goldMat, true);
+            MakeChildBlock(root, "Pump2", new Vector3(2.5f, 1.1f, 0f), new Vector3(0.9f, 2.2f, 0.8f), redMat, true);
+            AddSignText(root, spec.displayName, 6.8f, Palette.AccentMarigold);
+        }
+
+        private void MakeChildBlock(Transform parent, string name, Vector3 localPos, Vector3 localScale, Material mat, bool solid = false)
+        {
+            var c = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            c.name = name;
+            c.transform.SetParent(parent, false);
+            c.transform.localPosition = localPos;
+            c.transform.localScale = localScale;
+            c.GetComponent<Renderer>().sharedMaterial = mat;
+            if (!solid) Destroy(c.GetComponent<Collider>());
+            else c.isStatic = true;
+        }
+
+        private void AddSignText(Transform parent, string text, float y, Color color)
+        {
+            var go = new GameObject("SignText");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, y, 0f);
+            var tm = go.AddComponent<TextMesh>();
+            tm.text = text; tm.fontSize = 38; tm.characterSize = 0.24f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.color = color;
         }
 
         private bool OverlapsExistingBuilding(Vector2 center, Vector2 size)

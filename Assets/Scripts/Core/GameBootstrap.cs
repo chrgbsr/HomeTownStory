@@ -4,6 +4,7 @@ using HomeTownStory.InputSystemBridge;
 using HomeTownStory.TownSystem;
 using HomeTownStory.UI;
 using HomeTownStory.Vehicles;
+using HomeTownStory.World;
 using UnityEngine;
 
 namespace HomeTownStory.Core
@@ -30,6 +31,8 @@ namespace HomeTownStory.Core
         private TouchControlsUI _touchUI;
         private Phase1HUD _hud;
         private Transform _vehiclesRoot;
+        private InteriorManager _interiors;
+        private Transform _lifeRoot;
 
         private void Awake()
         {
@@ -154,6 +157,29 @@ namespace HomeTownStory.Core
                 if (_cameraRig == null) _cameraRig = camGo.AddComponent<DualViewCameraRig>();
             }
             _cameraRig.SetTarget(_player);
+
+            // Phase 2: Enterable Interiors, NPCs with routines, Auto/Car/Bike Traffic, Animals!
+            if (_interiors == null) _interiors = gameObject.AddComponent<InteriorManager>();
+            _interiors.Initialize(_player, _worldBuilder.AllPlacedBuildings);
+
+            if (_lifeRoot != null) Destroy(_lifeRoot.gameObject);
+            _lifeRoot = new GameObject("LivingWorld").transform;
+            _lifeRoot.SetParent(transform, false);
+
+            var publicSpots = new System.Collections.Generic.List<Vector3>();
+            foreach (var b in _worldBuilder.AllPlacedBuildings)
+            {
+                if (b.category == BuildingCategory.Market || b.category == BuildingCategory.BusStand
+                    || b.category == BuildingCategory.Park || b.category == BuildingCategory.Stadium
+                    || b.category == BuildingCategory.Temple || b.category == BuildingCategory.Hospital
+                    || b.category == BuildingCategory.School || b.category == BuildingCategory.Safehouse)
+                {
+                    publicSpots.Add(new Vector3(b.centerXZ.x, 0f, b.centerXZ.y - b.sizeXZ.y * 0.5f - 4f));
+                }
+            }
+            NPCSpawner.SpawnTownNPCs(_lifeRoot, publicSpots, 24);
+            TrafficManager.SpawnTraffic(_lifeRoot, _player);
+            AnimalSpawner.SpawnAnimals(_lifeRoot, publicSpots, _player);
 
             // Touch controls & HUD
             if (_touchUI == null) _touchUI = TouchControlsUI.Create(_player);

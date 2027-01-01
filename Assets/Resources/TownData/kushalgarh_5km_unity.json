@@ -197,7 +197,7 @@
     "roads":  [
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -272,7 +272,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -291,7 +291,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -398,7 +398,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -477,7 +477,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -532,7 +532,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -607,7 +607,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -678,7 +678,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -749,7 +749,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -820,7 +820,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -891,7 +891,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -970,7 +970,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -989,7 +989,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1060,7 +1060,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1139,7 +1139,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1158,7 +1158,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1177,7 +1177,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1196,7 +1196,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1291,7 +1291,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1386,7 +1386,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1457,7 +1457,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1532,7 +1532,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1607,7 +1607,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1710,7 +1710,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1801,7 +1801,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1876,7 +1876,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -1951,7 +1951,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -2026,7 +2026,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -2101,7 +2101,7 @@
                   },
                   {
                       "roadName":  "primary",
-                      "width":  12,
+                      "width":  16,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2120,7 +2120,7 @@
                   },
                   {
                       "roadName":  "primary",
-                      "width":  12,
+                      "width":  16,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2199,7 +2199,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -2218,7 +2218,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2237,7 +2237,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2328,7 +2328,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2351,7 +2351,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -2378,7 +2378,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2449,7 +2449,7 @@
                   },
                   {
                       "roadName":  "primary",
-                      "width":  12,
+                      "width":  16,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2520,7 +2520,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2595,7 +2595,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2618,7 +2618,7 @@
                   },
                   {
                       "roadName":  "primary",
-                      "width":  12,
+                      "width":  16,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -2661,7 +2661,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -2736,7 +2736,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -2827,7 +2827,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -2910,7 +2910,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -2985,7 +2985,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3052,7 +3052,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3123,7 +3123,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3202,7 +3202,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3221,7 +3221,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3248,7 +3248,7 @@
                   },
                   {
                       "roadName":  "primary",
-                      "width":  12,
+                      "width":  16,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -3267,7 +3267,7 @@
                   },
                   {
                       "roadName":  "primary",
-                      "width":  12,
+                      "width":  16,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -3342,7 +3342,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3365,7 +3365,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3452,7 +3452,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3539,7 +3539,7 @@
                   },
                   {
                       "roadName":  "primary",
-                      "width":  12,
+                      "width":  16,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -3558,7 +3558,7 @@
                   },
                   {
                       "roadName":  "primary",
-                      "width":  12,
+                      "width":  16,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -3597,7 +3597,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3652,7 +3652,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3723,7 +3723,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3802,7 +3802,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3873,7 +3873,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -3984,7 +3984,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4067,7 +4067,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4142,7 +4142,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4217,7 +4217,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4316,7 +4316,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4335,7 +4335,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4406,7 +4406,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4489,7 +4489,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4572,7 +4572,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4663,7 +4663,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4782,7 +4782,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4857,7 +4857,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4892,7 +4892,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4911,7 +4911,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4974,7 +4974,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -4993,7 +4993,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5072,7 +5072,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5091,7 +5091,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5170,7 +5170,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5233,7 +5233,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5348,7 +5348,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5415,7 +5415,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5506,7 +5506,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5561,7 +5561,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -5608,7 +5608,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -5687,7 +5687,7 @@
                   },
                   {
                       "roadName":  "tertiary",
-                      "width":  9.5,
+                      "width":  14.5,
                       "isMainRoad":  true,
                       "points":  [
                                      {
@@ -5726,7 +5726,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5745,7 +5745,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5764,7 +5764,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5783,7 +5783,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5830,7 +5830,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5849,7 +5849,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5868,7 +5868,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5887,7 +5887,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5906,7 +5906,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5937,7 +5937,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -5964,7 +5964,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6055,7 +6055,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6086,7 +6086,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6117,7 +6117,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6136,7 +6136,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6171,7 +6171,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6190,7 +6190,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6225,7 +6225,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6248,7 +6248,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6295,7 +6295,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6330,7 +6330,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6353,7 +6353,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6376,7 +6376,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6427,7 +6427,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6446,7 +6446,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {
@@ -6485,7 +6485,7 @@
                   },
                   {
                       "roadName":  "unclassified",
-                      "width":  6.5,
+                      "width":  10,
                       "isMainRoad":  false,
                       "points":  [
                                      {

@@ -18,7 +18,14 @@ namespace HomeTownStory.TownSystem
         ClothingStore,
         WeaponShop,
         Garage,
-        PlaceOfWorship // Protected: never damageable in Phase 3+ combat
+        PlaceOfWorship, // Protected: never damageable in Phase 3+ combat
+        Temple,         // Protected: never damageable
+        Park,
+        Stadium,
+        Tehsil,
+        Bank,
+        PetrolPump,
+        PostOffice
     }
 
     public enum VehicleKind

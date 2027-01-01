@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using HomeTownStory.Character;
 using HomeTownStory.Core;
+using HomeTownStory.World;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -41,6 +42,8 @@ namespace HomeTownStory.InputSystemBridge
         private GameObject _onFootPanel;
         private GameObject _vehiclePanel;
         private GameObject _enterExitBtn;
+        private GameObject _doorBtn;
+        private Text _doorLabel;
         private GameObject _uprightBtn;
         private Text _enterExitLabel;
         private Text _tiltLabel;
@@ -178,6 +181,12 @@ namespace HomeTownStory.InputSystemBridge
             RegisterMovable("Btn_EnterExit", enterBtn);
             _enterExitBtn.SetActive(false);
 
+            var doorBtn = CreateGlassPillBtn("Btn_Door", root, new Vector2(0.5f, 0f), new Vector2(0f, 210f), new Vector2(180f, 54f), "ENTER", new Color(0.18f, 0.72f, 0.44f, 0.90f), pill, font, 17);
+            _doorBtn = doorBtn.gameObject;
+            _doorLabel = doorBtn.GetComponentInChildren<Text>();
+            doorBtn.GetComponent<Button>().onClick.AddListener(() => InteriorManager.Instance?.ToggleEnterOrExit());
+            _doorBtn.SetActive(false);
+
             var uprightBtn = CreateGlassPillBtn("Btn_Upright", root, new Vector2(0.5f, 0f), new Vector2(0f, 152f), new Vector2(170f, 48f), "FIX VEHICLE", new Color(0.20f, 0.56f, 0.88f, 0.88f), pill, font, 15);
             _uprightBtn = uprightBtn.gameObject;
             uprightBtn.GetComponent<Button>().onClick.AddListener(() =>
@@ -224,6 +233,15 @@ namespace HomeTownStory.InputSystemBridge
             {
                 bool tumbled = _player != null && _player.NearbyVehicle != null && _player.NearbyVehicle.IsTumbled;
                 _uprightBtn.SetActive(tumbled);
+            }
+
+            if (_doorBtn != null)
+            {
+                var im = InteriorManager.Instance;
+                bool showDoor = im != null && im.NearbyDoor != null;
+                _doorBtn.SetActive(showDoor);
+                if (showDoor && _doorLabel != null)
+                    _doorLabel.text = im.IsInsideInterior ? "EXIT" : $"ENTER {im.NearbyDoor.buildingName.ToUpperInvariant()}";
             }
 
             Vector2 move = _touchMove;

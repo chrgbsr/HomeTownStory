@@ -202,39 +202,81 @@ namespace HomeTownStory.EditorTools
 
             pack.roads.Add(new TownRoadSegment
             {
-                roadName = "Station-Market Road",
-                width = 9.5f,
+                roadName = "Banswara-Ratlam Highway",
+                width = 15.0f,
                 isMainRoad = true,
-                pointsXZ = new List<Vector2> { new Vector2(-120, 0), new Vector2(0, 0), new Vector2(120, 0) }
+                pointsXZ = new List<Vector2> { new Vector2(-220, 0), new Vector2(0, 0), new Vector2(220, 0) }
             });
             pack.roads.Add(new TownRoadSegment
             {
-                roadName = "Bus Stand Avenue",
-                width = 8.5f,
+                roadName = "Bus Stand - Market Road",
+                width = 13.5f,
                 isMainRoad = true,
-                pointsXZ = new List<Vector2> { new Vector2(0, -120), new Vector2(0, 0), new Vector2(0, 120) }
+                pointsXZ = new List<Vector2> { new Vector2(0, -180), new Vector2(0, 0), new Vector2(0, 180) }
             });
             pack.roads.Add(new TownRoadSegment
             {
-                roadName = "Fort Lane",
-                width = 6.5f,
+                roadName = "Ring Road North",
+                width = 11.5f,
+                isMainRoad = true,
+                pointsXZ = new List<Vector2> { new Vector2(-115, 72), new Vector2(0, 72), new Vector2(115, 72) }
+            });
+            pack.roads.Add(new TownRoadSegment
+            {
+                roadName = "Ring Road South",
+                width = 11.5f,
                 isMainRoad = false,
-                pointsXZ = new List<Vector2> { new Vector2(-60, -70), new Vector2(-60, 62), new Vector2(60, 62) }
+                pointsXZ = new List<Vector2> { new Vector2(-115, -72), new Vector2(0, -72), new Vector2(115, -72) }
+            });
+            pack.roads.Add(new TownRoadSegment
+            {
+                roadName = "West Fort Boulevard",
+                width = 10.5f,
+                isMainRoad = false,
+                pointsXZ = new List<Vector2> { new Vector2(-76, -85), new Vector2(-76, 85) }
+            });
+            pack.roads.Add(new TownRoadSegment
+            {
+                roadName = "East Stadium Road",
+                width = 10.5f,
+                isMainRoad = false,
+                pointsXZ = new List<Vector2> { new Vector2(76, -85), new Vector2(76, 85) }
             });
 
-            // Placed cleanly inside road blocks (plus TownWorldBuilder auto-clears against ALL 113 OSM roads!)
-            pack.buildings.Add(BStatic("safehouse", "Shreenath Computers", BuildingCategory.Safehouse, -22, -20, 11, 8, 5.2f, 0, true));
-            pack.buildings.Add(BStatic("bus_stand", "Bus Stand", BuildingCategory.BusStand, 28, -28, 18, 10, 5.2f, 4, false));
-            pack.buildings.Add(BStatic("market_1", "Main Bazaar", BuildingCategory.Market, 28, 22, 16, 10, 5.6f, 1, false));
-            pack.buildings.Add(BStatic("fort", "Old Fort", BuildingCategory.Fort, -88, 34, 22, 18, 9.0f, 2, false));
-            pack.buildings.Add(BStatic("school", "Town School", BuildingCategory.School, 58, -26, 18, 10, 5.8f, 0, false));
-            pack.buildings.Add(BStatic("hospital", "Hospital", BuildingCategory.Hospital, 56, 28, 14, 10, 6.2f, 0, true));
-            pack.buildings.Add(BStatic("police", "Police Station", BuildingCategory.PoliceStation, -26, 26, 13, 9, 5.5f, 5, true));
-            pack.buildings.Add(BStatic("garage", "Town Garage", BuildingCategory.Garage, -42, -26, 12, 9, 4.8f, 2, true));
-            pack.buildings.Add(BStatic("clothing", "Clothing Store", BuildingCategory.ClothingStore, 24, -14, 10, 7, 4.6f, 3, true));
-            pack.buildings.Add(BStatic("weapon_shop", "Gear & Arms", BuildingCategory.WeaponShop, -38, 14, 10, 7, 4.6f, 1, true));
-            pack.buildings.Add(BStatic("house_1", "Corner House", BuildingCategory.House, 22, 44, 10, 8, 4.8f, 0, true));
-            pack.buildings.Add(BStatic("house_2", "Sandstone Home", BuildingCategory.House, -22, -44, 10, 8, 5.0f, 2, false));
+            // Realistic Kushalgarh blocks aligned cleanly between wide roads (ZERO overlaps!)
+            // SW Quadrant: Shreenath Computers (Safehouse), Garage, Petrol Pump, Bank
+            pack.buildings.Add(BStatic("safehouse", "Shreenath Computers", BuildingCategory.Safehouse, -28, -24, 13, 10, 6.2f, 0, true));
+            pack.buildings.Add(BStatic("garage", "Town Garage", BuildingCategory.Garage, -52, -24, 14, 10, 5.2f, 2, true));
+            pack.buildings.Add(BStatic("petrol", "Petrol Pump", BuildingCategory.PetrolPump, -28, -50, 15, 11, 5.4f, 4, false));
+            pack.buildings.Add(BStatic("bank", "Town Bank", BuildingCategory.Bank, -52, -50, 12, 9, 6.5f, 5, false));
+
+            // SE Quadrant: Bus Stand, Clothing Store, EMRS / Town School, Post Office
+            pack.buildings.Add(BStatic("bus_stand", "Kushalgarh Bus Stand", BuildingCategory.BusStand, 32, -28, 22, 12, 5.8f, 4, false));
+            pack.buildings.Add(BStatic("clothing", "Clothing Store", BuildingCategory.ClothingStore, 24, -52, 11, 8, 5.5f, 3, true));
+            pack.buildings.Add(BStatic("post_office", "Post Office", BuildingCategory.PostOffice, 48, -52, 12, 8, 5.4f, 1, false));
+            pack.buildings.Add(BStatic("school", "EMRS Town School", BuildingCategory.School, 114, -36, 26, 14, 7.2f, 0, false));
+
+            // NE Quadrant: Main Bazaar, CHC Hospital, Sports Stadium, Town Park
+            pack.buildings.Add(BStatic("market_1", "Main Bazaar", BuildingCategory.Market, 26, 24, 18, 11, 6.8f, 1, false));
+            pack.buildings.Add(BStatic("market_2", "Sadar Bazaar", BuildingCategory.Market, 52, 24, 16, 10, 6.5f, 4, false));
+            pack.buildings.Add(BStatic("hospital", "CHC Hospital", BuildingCategory.Hospital, 36, 52, 18, 12, 7.5f, 0, true));
+            pack.buildings.Add(BStatic("stadium", "Kushalgarh Stadium", BuildingCategory.Stadium, 134, 42, 58, 42, 7.0f, 3, false));
+
+            // NW Quadrant: Police Station, Tehsil Office, Gear & Arms, Public Park, Kushalgarh Fort
+            pack.buildings.Add(BStatic("police", "Police Station", BuildingCategory.PoliceStation, -28, 24, 14, 10, 6.2f, 5, true));
+            pack.buildings.Add(BStatic("weapon_shop", "Gear & Arms", BuildingCategory.WeaponShop, -52, 24, 11, 8, 5.4f, 1, true));
+            pack.buildings.Add(BStatic("tehsil", "Tehsil Office", BuildingCategory.Tehsil, -36, 50, 16, 11, 6.8f, 2, false));
+            pack.buildings.Add(BStatic("park", "Town Public Park", BuildingCategory.Park, -118, -32, 34, 28, 2.0f, 3, false));
+            pack.buildings.Add(BStatic("fort", "Kushalgarh Fort", BuildingCategory.Fort, -124, 42, 30, 24, 11.5f, 2, false));
+
+            // Protected Temples (NEVER damageable!)
+            pack.buildings.Add(BStatic("temple_town", "Town Mandir", BuildingCategory.Temple, 24, 102, 14, 12, 9.5f, 0, false));
+            pack.buildings.Add(BStatic("temple_hill", "Andeshwar Temple", BuildingCategory.Temple, -112, 116, 22, 18, 14.0f, 0, false));
+
+            // Enterable Houses
+            pack.buildings.Add(BStatic("house_1", "Corner House", BuildingCategory.House, -28, 102, 12, 9, 5.6f, 0, true));
+            pack.buildings.Add(BStatic("house_2", "Sandstone Home", BuildingCategory.House, -52, 102, 12, 9, 6.0f, 2, false));
+            pack.buildings.Add(BStatic("house_3", "Bazaar Residency", BuildingCategory.House, 48, 102, 13, 9, 6.2f, 4, false));
 
             pack.waterBodies.Add(new TownWaterBodySpec
             {
@@ -312,7 +354,7 @@ namespace HomeTownStory.EditorTools
                 height = h,
                 colorIndex = colorIdx,
                 isEnterable = enterable,
-                isProtected = cat == BuildingCategory.PlaceOfWorship
+                isProtected = cat == BuildingCategory.PlaceOfWorship || cat == BuildingCategory.Temple
             };
         }
 
@@ -328,7 +370,7 @@ namespace HomeTownStory.EditorTools
                 height = h,
                 colorIndex = colorIdx,
                 isEnterable = enterable,
-                isProtected = cat == BuildingCategory.PlaceOfWorship
+                isProtected = cat == BuildingCategory.PlaceOfWorship || cat == BuildingCategory.Temple
             };
         }
 
