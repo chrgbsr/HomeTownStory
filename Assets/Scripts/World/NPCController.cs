@@ -19,6 +19,7 @@ namespace HomeTownStory.World
         public float pauseTimer;
         public float health = 60f;
         public bool isPolice;
+        public int policeTier = 1; // 1 = wooden stick/lathi cop (1★), 2 = gun cop (2★+)
         public bool isFemale;
         public bool isZombie;
         public bool isBoss;
@@ -31,6 +32,7 @@ namespace HomeTownStory.World
         private int _wpIndex;
         private float _stunTimer;
         private float _attackCooldown;
+        private float _swingAnimTimer;
         private float _voiceCooldown;
         private bool _isDead;
 
@@ -204,19 +206,59 @@ namespace HomeTownStory.World
             {
                 Vector3 toP = playerRef.transform.position - transform.position; toP.y = 0f;
                 float dp = toP.magnitude;
-                if (dp > 2.2f)
-                    MoveToward(toP / dp, isBoss ? 4.8f : (isPolice ? 5.6f : 3.2f));
+                Vector3 dirP = dp > 0.01f ? toP / dp : transform.forward;
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dirP), Time.deltaTime * 8f);
+
+                // 2★+ Gun Police stop at mid-range and fire visible shots!
+                if (isPolice && policeTier >= 2 && dp <= 19f && dp > 4.2f)
+                {
+                    _attackCooldown -= Time.deltaTime;
+                    if (visual?.RightArmPivot != null) visual.RightArmPivot.localRotation = Quaternion.Euler(-85f, 0f, 0f);
+                    if (_attackCooldown <= 0f)
+                    {
+                        _attackCooldown = 1.15f;
+                        AudioManager.Instance?.PlayPistol();
+                        visual?.TriggerMuzzleFlash();
+                        if (visual?.MuzzlePoint != null)
+                            HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(visual.MuzzlePoint.position, Palette.SunWarm, 2);
+                        // Moderate hit chance so player can dodge/run behind buildings!
+                        if (Random.value < 0.55f) playerRef.ApplyDamage(8f);
+                    }
+                    if (dp > 11f) MoveToward(dirP, 4.6f);
+                    else AnimateIdle();
+                    return;
+                }
+
+                float stopDist = isPolice ? 2.1f : 2.2f;
+                if (dp > stopDist)
+                {
+                    MoveToward(dirP, isBoss ? 4.8f : (isPolice ? (policeTier == 1 ? 6.2f : 5.6f) : 3.2f));
+                    AnimateWalk();
+                }
                 else
                 {
                     _attackCooldown -= Time.deltaTime;
                     if (_attackCooldown <= 0f)
                     {
-                        _attackCooldown = isBoss ? 1.0f : 1.3f;
+                        _attackCooldown = isBoss ? 1.0f : (isPolice ? 0.95f : 1.3f);
+                        _swingAnimTimer = 0.34f;
                         if (isZombie) SayHindi(ZombieHindi[Random.Range(0, ZombieHindi.Length)], 4f);
-                        playerRef.ApplyDamage(isBoss ? 14f : (isPolice ? 9f : 7f));
+                        if (isPolice)
+                        {
+                            AudioManager.Instance?.PlayPunch();
+                            SayHindi(PoliceHindi[Random.Range(0, PoliceHindi.Length)], 4.5f);
+                        }
+                        playerRef.ApplyDamage(isBoss ? 14f : (isPolice ? (policeTier == 1 ? 7f : 10f) : 7f));
                     }
+                    if (_swingAnimTimer > 0f)
+                    {
+                        _swingAnimTimer -= Time.deltaTime;
+                        float p = Mathf.Sin((1f - Mathf.Clamp01(_swingAnimTimer / 0.34f)) * Mathf.PI);
+                        if (visual?.RightArmPivot != null) visual.RightArmPivot.localRotation = Quaternion.Euler(Mathf.Lerp(-125f, -32f, p), 0f, -14f * p);
+                        if (visual?.TorsoPivot != null) visual.TorsoPivot.localRotation = Quaternion.Euler(14f * p, -20f * p, 0f);
+                    }
+                    else AnimateIdle();
                 }
-                AnimateWalk();
                 return;
             }
 
@@ -280,7 +322,14 @@ namespace HomeTownStory.World
             return root;
         }
 
-        public static NPCWalker SpawnOne(Transform parent, Vector3 pos, List<Vector3> waypoints, PlayerController player, bool isPolice, bool isZombie, bool isBoss, int seed)
+        public void SetPoliceTier(int tier)
+        {
+            policeTier = tier;
+            if (isPolice && visual != null)
+                visual.EquipWeaponVisual(tier >= 2 ? 1 : 6); // 6 = wooden lathi/stick, 1 = Pistol!
+        }
+
+        public static NPCWalker SpawnOne(Transform parent, Vector3 pos, List<Vector3> waypoints, PlayerController player, bool isPolice, bool isZombie, bool isBoss, int seed, int polTier = 1)
         {
             bool female = !isPolice && !isBoss && !isZombie && (seed % 2 == 1);
             var go = new GameObject(isBoss ? "BossVillain" : isZombie ? $"Zombie_{seed}" : isPolice ? $"Police_{seed}" : (female ? $"NPC_F_{seed}" : $"NPC_M_{seed}"));
@@ -302,13 +351,14 @@ namespace HomeTownStory.World
                 bodyScale = isBoss ? 1.45f : (female ? Random.Range(0.90f, 0.98f) : Random.Range(0.96f, 1.07f))
             };
             vis.Build(data, isPolice, female);
-            if (isPolice) vis.EquipWeaponVisual(1); // Police officers visibly hold a Pistol!
+            if (isPolice) vis.EquipWeaponVisual(polTier >= 2 ? 1 : 6); // 1★ cops hold stick, 2★+ hold Pistol!
 
             var walker = go.AddComponent<NPCWalker>();
             walker.visual = vis;
             walker.waypoints = waypoints;
             walker.playerRef = player;
             walker.isPolice = isPolice;
+            walker.policeTier = polTier;
             walker.isFemale = female;
             walker.isZombie = isZombie;
             walker.isBoss = isBoss;

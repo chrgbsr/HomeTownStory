@@ -24,7 +24,7 @@ namespace HomeTownStory.Core
         private AudioClip _click, _intro, _footstep, _jump, _land, _door, _horn;
         private AudioClip _punch, _pistol, _smg, _shotgun, _explosion, _crash;
         private AudioClip _carEngine, _bikeEngine, _sirenClip, _wind;
-        private AudioClip _moo, _bark, _bleat;
+        private AudioClip _moo, _bark, _bleat, _splash, _busted, _starPickup;
 
         private bool _engineIsBike;
         private const int Rate = 44100;
@@ -360,6 +360,40 @@ namespace HomeTownStory.Core
                     d[i] = (Mathf.Sin(2f * Mathf.PI * 360f * vib * t) + 0.4f * Mathf.Sin(4f * Mathf.PI * 360f * vib * t)) * env * 0.32f;
                 }
             });
+
+            _splash = Synth("Splash", 0.34f, d =>
+            {
+                float lp = 0f;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float n = Noise(ref rng);
+                    lp = Mathf.Lerp(lp, n, Mathf.Lerp(0.45f, 0.08f, t / 0.34f));
+                    d[i] = lp * Mathf.Sin(Mathf.PI * t / 0.34f) * 0.65f;
+                }
+            });
+
+            _busted = Synth("Busted", 0.85f, d =>
+            {
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float f = Mathf.Lerp(320f, 110f, t / 0.85f);
+                    d[i] = (Mathf.Sin(2f * Mathf.PI * f * t) * 0.55f + Mathf.Sin(4f * Mathf.PI * f * t) * 0.2f) * Mathf.Exp(-t * 2.2f);
+                }
+            });
+
+            _starPickup = Synth("StarPickup", 0.48f, d =>
+            {
+                float[] freqs = { 523.25f, 659.25f, 783.99f, 1046.5f };
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    int idx = Mathf.Clamp((int)(t / 0.11f), 0, 3);
+                    float lt = t - idx * 0.11f;
+                    d[i] = Mathf.Sin(2f * Mathf.PI * freqs[idx] * t) * Mathf.Exp(-lt * 10f) * 0.42f;
+                }
+            });
         }
 
         public void ToggleMute()
@@ -384,6 +418,9 @@ namespace HomeTownStory.Core
         public void PlayCowMoo() => OneShot(_moo, 0.45f, Random.Range(0.92f, 1.08f));
         public void PlayDogBark() => OneShot(_bark, 0.50f, Random.Range(0.90f, 1.15f));
         public void PlayGoatBleat() => OneShot(_bleat, 0.45f, Random.Range(0.95f, 1.15f));
+        public void PlaySplash() => OneShot(_splash, 0.55f, Random.Range(0.9f, 1.15f));
+        public void PlayBusted() => OneShot(_busted, 0.85f, 1f);
+        public void PlayStarPickup() => OneShot(_starPickup, 0.75f, 1f);
 
         public void PlayCrash(float intensity01)
         {

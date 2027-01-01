@@ -58,6 +58,17 @@ namespace HomeTownStory.Character
         private float _stunTimer;
         private Vector3 _ejectVelocity;
 
+        // Action animation state (punch combo, shoot recoil, throw, hit stagger, busted, swim!)
+        private enum ActionAnim { None, PunchL, PunchR, Shoot, Throw, Hit, Busted }
+        private ActionAnim _actionAnim = ActionAnim.None;
+        private float _actionTimer;
+        private float _actionDuration;
+        private bool _nextPunchLeft;
+        private float _swimSplashTimer;
+        private bool _wasSwimming;
+        private float _waterSurfaceY;
+        private HomeTownStory.TownSystem.TownWorldBuilder _worldRef;
+
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
@@ -109,9 +120,90 @@ namespace HomeTownStory.Character
             _controller.enabled = prev;
         }
 
+        public void TriggerPunchAnim()
+        {
+            _actionAnim = _nextPunchLeft ? ActionAnim.PunchL : ActionAnim.PunchR;
+            _nextPunchLeft = !_nextPunchLeft;
+            _actionDuration = 0.34f;
+            _actionTimer = _actionDuration;
+        }
+
+        public void TriggerShootAnim(bool heavy = false)
+        {
+            _actionAnim = ActionAnim.Shoot;
+            _actionDuration = heavy ? 0.28f : 0.16f;
+            _actionTimer = _actionDuration;
+        }
+
+        public void TriggerThrowAnim()
+        {
+            _actionAnim = ActionAnim.Throw;
+            _actionDuration = 0.42f;
+            _actionTimer = _actionDuration;
+        }
+
+        public void TriggerHitAnim()
+        {
+            if (_actionAnim == ActionAnim.Busted) return;
+            _actionAnim = ActionAnim.Hit;
+            _actionDuration = 0.26f;
+            _actionTimer = _actionDuration;
+        }
+
+        public void TriggerBusted()
+        {
+            if (_actionAnim == ActionAnim.Busted) return;
+            if (IsInVehicle) ExitVehicle();
+            _actionAnim = ActionAnim.Busted;
+            _actionDuration = 2.2f;
+            _actionTimer = _actionDuration;
+            AudioManager.Instance?.PlayBusted();
+        }
+
+        private void CheckWaterBounds()
+        {
+            if (_worldRef == null)
+                _worldRef = FindFirstObjectByType<HomeTownStory.TownSystem.TownWorldBuilder>();
+            if (_worldRef == null || _worldRef.AllWaterBounds == null) return;
+
+            bool inside = false;
+            float surfaceY = 0.04f;
+            Vector3 p = transform.position;
+            foreach (var b in _worldRef.AllWaterBounds)
+            {
+                if (p.x >= b.min.x && p.x <= b.max.x && p.z >= b.min.z && p.z <= b.max.z && p.y < b.max.y + 0.8f)
+                {
+                    inside = true;
+                    surfaceY = b.max.y;
+                    break;
+                }
+            }
+            if (inside && !_wasSwimming)
+                AudioManager.Instance?.PlaySplash();
+            IsSwimming = inside;
+            _wasSwimming = inside;
+            _waterSurfaceY = surfaceY;
+        }
+
         private void Update()
         {
             UpdateNearbyVehicle();
+
+            if (_actionAnim == ActionAnim.Busted)
+            {
+                _actionTimer -= Time.deltaTime;
+                UpdateProceduralMotion();
+                if (_actionTimer <= 0f)
+                {
+                    _actionAnim = ActionAnim.None;
+                    int stars = Mathf.Max(1, HomeTownStory.Systems.WantedSystem.Instance != null ? HomeTownStory.Systems.WantedSystem.Instance.Stars : 1);
+                    SaveManager.Data.money = Mathf.Max(0, SaveManager.Data.money - stars * 100);
+                    health = maxHealth;
+                    HomeTownStory.Systems.WantedSystem.Instance?.ClearWanted();
+                    Teleport(new Vector3(-32f, 1.0f, 12f), 90f); // Respawn outside Police Station
+                }
+                return;
+            }
 
             // Knocked-off-vehicle tumble/recovery state
             if (_stunTimer > 0f)
@@ -146,6 +238,7 @@ namespace HomeTownStory.Character
                 return;
             }
 
+            CheckWaterBounds();
             HandleMovement();
             UpdateProceduralMotion();
         }
@@ -207,7 +300,21 @@ namespace HomeTownStory.Character
             else if (IsSwimming)
             {
                 JetpackActive = false;
-                _velocity.y = TouchControlsUI.IsJumpingHeld ? 3.5f : -0.6f;
+                float targetY = _waterSurfaceY - 0.85f;
+                float dy = (targetY - transform.position.y) * 5f;
+                if (TouchControlsUI.IsJumpingHeld) dy = 2.6f; // Climb/bob up out of pond easily
+                _velocity.y = Mathf.Clamp(dy, -2.5f, 3.5f);
+                if (moveDir.sqrMagnitude > 0.08f)
+                {
+                    _swimSplashTimer -= Time.deltaTime;
+                    if (_swimSplashTimer <= 0f)
+                    {
+                        _swimSplashTimer = sprinting ? 0.35f : 0.55f;
+                        AudioManager.Instance?.PlaySplash();
+                        HomeTownStory.Systems.WeaponSystem.SpawnComicBurst(
+                            new Vector3(transform.position.x, _waterSurfaceY + 0.05f, transform.position.z), Palette.WaterPond, 2);
+                    }
+                }
             }
             else
             {
@@ -267,20 +374,48 @@ namespace HomeTownStory.Character
             _gaitBlend = Mathf.MoveTowards(_gaitBlend, speedN, Time.deltaTime * 4.5f);
             _idleTime += Time.deltaTime;
 
-            if (speedN > 0.05f && _controller.isGrounded)
-                _gaitPhase += Time.deltaTime * stepFrequency * Mathf.Lerp(0.7f, 1.3f, speedN) * Mathf.PI * 2f;
+            if (_actionTimer > 0f && _actionAnim != ActionAnim.Busted)
+            {
+                _actionTimer -= Time.deltaTime;
+                if (_actionTimer <= 0f) _actionAnim = ActionAnim.None;
+            }
+
+            if (speedN > 0.05f && (_controller.isGrounded || IsSwimming))
+                _gaitPhase += Time.deltaTime * stepFrequency * (IsSwimming ? 1.15f : Mathf.Lerp(0.7f, 1.3f, speedN)) * Mathf.PI * 2f;
 
             float sin = Mathf.Sin(_gaitPhase);
             float swing = sin * limbSwingAngle * _gaitBlend;
             float bob = Mathf.Abs(sin) * bobAmplitude * _gaitBlend;
             float idleBreathe = Mathf.Sin(_idleTime * 2.1f) * 0.018f * (1f - _gaitBlend);
 
+            // Base root tilt: horizontal prone body when swimming!
+            Quaternion rootRot = IsSwimming
+                ? Quaternion.Euler(Mathf.Lerp(25f, 76f, _gaitBlend), 0f, Mathf.Sin(_gaitPhase * 0.5f) * 8f)
+                : Quaternion.identity;
+            CharacterVisual.VisualRoot.localRotation = Quaternion.Slerp(CharacterVisual.VisualRoot.localRotation, rootRot, Time.deltaTime * 10f);
+
+            if (IsSwimming)
+            {
+                // Freestyle swimming arm strokes + flutter leg kicks!
+                float strokeL = _gaitPhase;
+                float strokeR = _gaitPhase + Mathf.PI;
+                if (CharacterVisual.TorsoPivot != null)
+                {
+                    CharacterVisual.TorsoPivot.localPosition = new Vector3(0f, 0.72f, 0f);
+                    CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(0f, Mathf.Sin(_gaitPhase) * 14f, 0f);
+                }
+                if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(Mathf.Rad2Deg * strokeL * 0f - 95f + Mathf.Sin(strokeL) * 75f, 0f, 18f);
+                if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-95f + Mathf.Sin(strokeR) * 75f, 0f, -18f);
+                if (CharacterVisual.LeftLegPivot != null) CharacterVisual.LeftLegPivot.localRotation = Quaternion.Euler(Mathf.Sin(_gaitPhase * 2f) * 28f, 0f, 0f);
+                if (CharacterVisual.RightLegPivot != null) CharacterVisual.RightLegPivot.localRotation = Quaternion.Euler(-Mathf.Sin(_gaitPhase * 2f) * 28f, 0f, 0f);
+                return;
+            }
+
             if (CharacterVisual.TorsoPivot != null)
             {
                 CharacterVisual.TorsoPivot.localPosition = new Vector3(0f, 0.72f + bob + idleBreathe, 0f);
                 CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(speedN * 7f, 0f, sin * 2.5f * _gaitBlend);
             }
-
             if (CharacterVisual.LeftLegPivot != null)
                 CharacterVisual.LeftLegPivot.localRotation = Quaternion.Euler(swing, 0f, 0f);
             if (CharacterVisual.RightLegPivot != null)
@@ -288,7 +423,48 @@ namespace HomeTownStory.Character
             if (CharacterVisual.LeftArmPivot != null)
                 CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-swing * 0.85f, 0f, 4f);
             if (CharacterVisual.RightArmPivot != null)
-                CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(swing * 0.85f, 0f, -4f);
+            {
+                if (CharacterVisual.HasWeaponEquipped)
+                    CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-82f, 0f, -4f);
+                else
+                    CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(swing * 0.85f, 0f, -4f);
+            }
+
+            // Overlay Action Animations (Punch Combo, Shoot Recoil, Throw, Hit, Busted!)
+            if (_actionAnim != ActionAnim.None)
+            {
+                float t = 1f - Mathf.Clamp01(_actionTimer / Mathf.Max(0.01f, _actionDuration));
+                float punchCurve = Mathf.Sin(t * Mathf.PI); // Smooth wind -> snap strike -> return
+                switch (_actionAnim)
+                {
+                    case ActionAnim.PunchR:
+                        if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(14f * punchCurve, -28f * punchCurve, 0f);
+                        if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-105f * punchCurve, 12f * punchCurve, 0f);
+                        if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-42f * punchCurve, 0f, 18f);
+                        break;
+                    case ActionAnim.PunchL:
+                        if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(14f * punchCurve, 28f * punchCurve, 0f);
+                        if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-105f * punchCurve, -12f * punchCurve, 0f);
+                        if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-42f * punchCurve, 0f, -18f);
+                        break;
+                    case ActionAnim.Shoot:
+                        if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-82f - 28f * punchCurve, 0f, 0f);
+                        if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(-8f * punchCurve, 0f, 0f);
+                        break;
+                    case ActionAnim.Throw:
+                        if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(Mathf.Lerp(-165f, -35f, t), 0f, 0f);
+                        if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(Mathf.Lerp(-18f, 20f, t), -18f * punchCurve, 0f);
+                        break;
+                    case ActionAnim.Hit:
+                        if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(-22f * punchCurve, 0f, 10f * punchCurve);
+                        break;
+                    case ActionAnim.Busted:
+                        if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-160f, 0f, 16f);
+                        if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-160f, 0f, -16f);
+                        if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(-4f, 0f, 0f);
+                        break;
+                }
+            }
 
             // Squash & stretch on landing / jumping
             if (_squashTimer > 0f)
@@ -430,7 +606,8 @@ namespace HomeTownStory.Character
 
         public void ApplyDamage(float dmg)
         {
-            if (GodMode) return;
+            if (GodMode || _actionAnim == ActionAnim.Busted) return;
+            TriggerHitAnim();
             float rem = dmg;
             if (armour > 0f)
             {

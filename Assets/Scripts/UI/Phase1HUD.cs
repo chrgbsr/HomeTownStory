@@ -28,11 +28,14 @@ namespace HomeTownStory.UI
 
         private Text _moneyText;
         private Text _starsText;
+        private Text _wantedSubText;
         private Text _speedText;
         private Text _bannerText;
         private GameObject _armourBarObj;
+        private GameObject _bustBarObj;
         private Image _hpFill;
         private Image _arFill;
+        private Image _bustFill;
 
         // Crisp Texture2D radar maps (immune to camera fog!)
         private Texture2D _miniTex;
@@ -122,8 +125,17 @@ namespace HomeTownStory.UI
             _arFill = MakeBar("Armour", root, new Vector2(0f, 1f), new Vector2(246f, -76f), new Vector2(168f, 10f), Palette.ArmourBlue, out _armourBarObj);
             _armourBarObj.SetActive(_player != null && _player.armour > 0.1f);
 
-            _starsText = MakeText("WantedStars", root, "", 22, FontStyle.Bold, Palette.AccentMarigold, _font);
-            SetRect(_starsText.rectTransform, new Vector2(0f, 1f), new Vector2(246f, -104f), new Vector2(180f, 26f));
+            // Prominent 5-Star Wanted Level right beside top-right Settings button!
+            _starsText = MakeText("WantedStars", root, "", 28, FontStyle.Bold, Palette.AccentMarigold, _font);
+            _starsText.alignment = TextAnchor.MiddleRight;
+            SetRect(_starsText.rectTransform, new Vector2(1f, 1f), new Vector2(-178f, -38f), new Vector2(210f, 34f));
+
+            _wantedSubText = MakeText("WantedSub", root, "", 13, FontStyle.Bold, Palette.CarRed, _font);
+            _wantedSubText.alignment = TextAnchor.MiddleRight;
+            SetRect(_wantedSubText.rectTransform, new Vector2(1f, 1f), new Vector2(-178f, -66f), new Vector2(240f, 22f));
+
+            _bustFill = MakeBar("BustBar", root, new Vector2(1f, 1f), new Vector2(-178f, -86f), new Vector2(168f, 10f), Palette.CarRed, out _bustBarObj);
+            _bustBarObj.SetActive(false);
 
             // Center mission / powerup banner
             _bannerText = MakeText("Banner", root, "", 18, FontStyle.Bold, Palette.AccentMarigold, _font);
@@ -309,7 +321,7 @@ namespace HomeTownStory.UI
             else if (tab == 5) // CREDITS (cleanly inside Settings > Credits!)
             {
                 var cr = MakeText("CreditsTxt", _settingsContent,
-                    "HOMETOWN STORY  —  v1.0.0\n\n" +
+                    "HOMETOWN STORY  —  v1.2.0\n\n" +
                     "Original 3D Open-World Action-Adventure (Unity 6 URP, Android)\n\n" +
                     "Map & Road Data:\n" +
                     "Map data © OpenStreetMap contributors (openstreetmap.org)\n\n" +
@@ -427,16 +439,40 @@ namespace HomeTownStory.UI
             if (hasArmour && _arFill != null) _arFill.fillAmount = Mathf.Clamp01(_player.armour / _player.maxArmour);
 
             int stars = WantedSystem.Instance != null ? WantedSystem.Instance.Stars : 0;
-            if (_starsText != null) _starsText.text = stars > 0 ? new string('★', stars) : "";
+            bool evading = WantedSystem.Instance != null && WantedSystem.Instance.IsEvading;
+            float bust01 = WantedSystem.Instance != null ? WantedSystem.Instance.BustProgress01 : 0f;
+            if (_starsText != null)
+            {
+                if (stars > 0)
+                {
+                    _starsText.text = new string('★', stars) + new string('☆', 5 - stars);
+                    bool flash = Mathf.Sin(Time.unscaledTime * (evading ? 6f : 12f)) > 0f;
+                    _starsText.color = evading ? (flash ? Palette.ArmourBlue : Palette.TextPrimary)
+                                               : (flash ? Palette.CarRed : Palette.AccentMarigold);
+                }
+                else
+                {
+                    _starsText.text = "";
+                }
+            }
+            if (_wantedSubText != null)
+                _wantedSubText.text = stars > 0 && WantedSystem.Instance != null ? WantedSystem.Instance.StatusBanner : "";
+            if (_bustBarObj != null)
+            {
+                _bustBarObj.SetActive(bust01 > 0.02f);
+                if (bust01 > 0.02f && _bustFill != null) _bustFill.fillAmount = bust01;
+            }
 
             if (_moneyText != null) _moneyText.text = $"₹ {SaveManager.Data.money}";
-            if (_speedText != null) _speedText.text = _player.IsInVehicle ? $"{Mathf.RoundToInt(_player.CurrentVehicle.CurrentSpeedKmh)} km/h" : "";
+            if (_speedText != null) _speedText.text = _player.IsInVehicle ? $"{Mathf.RoundToInt(_player.CurrentVehicle.CurrentSpeedKmh)} km/h" : (_player.IsSwimming ? "SWIMMING" : "");
 
             if (_bannerText != null)
             {
-                string m = MissionManager.Instance != null && !string.IsNullOrEmpty(MissionManager.Instance.ActiveTitle)
-                    ? $"{MissionManager.Instance.ActiveTitle} ({Mathf.Max(0, Mathf.CeilToInt(MissionManager.Instance.MissionTimer))}s)"
-                    : (PowerUpSystem.Instance != null ? PowerUpSystem.Instance.ActiveBanner : "");
+                string m = !string.IsNullOrEmpty(PowerUpSystem.Instance != null ? PowerUpSystem.Instance.ActiveBanner : "")
+                    ? PowerUpSystem.Instance.ActiveBanner
+                    : (MissionManager.Instance != null && !string.IsNullOrEmpty(MissionManager.Instance.ActiveTitle)
+                        ? $"{MissionManager.Instance.ActiveTitle} ({Mathf.Max(0, Mathf.CeilToInt(MissionManager.Instance.MissionTimer))}s)"
+                        : "");
                 _bannerText.text = m;
             }
         }

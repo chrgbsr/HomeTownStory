@@ -66,8 +66,8 @@ namespace HomeTownStory.EditorTools
         {
             PlayerSettings.companyName = "HomeTownStory";
             PlayerSettings.productName = "HomeTown Story";
-            PlayerSettings.bundleVersion = "1.1.0";
-            PlayerSettings.Android.bundleVersionCode = 7;
+            PlayerSettings.bundleVersion = "1.2.0";
+            PlayerSettings.Android.bundleVersionCode = 8;
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.hometownstory.game");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.allowedAutorotateToPortrait = false;

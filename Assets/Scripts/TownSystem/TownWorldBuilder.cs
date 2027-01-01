@@ -30,6 +30,7 @@ namespace HomeTownStory.TownSystem
     {
         public List<TownRoadSegment> AllRenderedRoads { get; private set; } = new List<TownRoadSegment>();
         public List<TownBuildingSpec> AllPlacedBuildings { get; private set; } = new List<TownBuildingSpec>();
+        public List<Bounds> AllWaterBounds { get; private set; } = new List<Bounds>();
         public float WorldRadiusMeters { get; private set; } = 5000f;
 
         private Transform _worldRoot;
@@ -45,6 +46,7 @@ namespace HomeTownStory.TownSystem
 
             AllRenderedRoads.Clear();
             AllPlacedBuildings.Clear();
+            AllWaterBounds.Clear();
 
             // Merge base pack roads with real 5km OSM dataset when available
             AllRenderedRoads.AddRange(pack.roads);
@@ -327,6 +329,7 @@ namespace HomeTownStory.TownSystem
                 pond.transform.localScale = new Vector3(size.x, 0.04f, size.y);
                 pond.GetComponent<Renderer>().sharedMaterial = waterMat;
                 pond.GetComponent<BoxCollider>().isTrigger = true;
+                AllWaterBounds.Add(new Bounds(new Vector3(center.x, 0.02f, center.y), new Vector3(size.x, 1.2f, size.y)));
 
                 var rim = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 rim.name = $"WaterRim_{wb.name}";
@@ -921,7 +924,7 @@ namespace HomeTownStory.TownSystem
 
         private void BuildElevationTerrain(string townId, float radiusMeters)
         {
-            var ta = Resources.Load<TextAsset>($"TownData/{townId}_elevation");
+            var ta = Resources.Load<TextAsset>($"TownData/{townId}_4km_dem") ?? Resources.Load<TextAsset>($"TownData/{townId}_elevation");
             if (ta == null || string.IsNullOrWhiteSpace(ta.text))
             {
                 BuildDistantHills(radiusMeters);

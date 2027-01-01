@@ -21,6 +21,8 @@ namespace HomeTownStory.Character
         public Transform RightLegPivot { get; private set; }
         public Transform RightHandMount { get; private set; }
         public Transform MuzzlePoint { get; private set; }
+        public int EquippedWeaponKind { get; private set; }
+        public bool HasWeaponEquipped => EquippedWeaponKind > 0;
 
         private GameObject _currentWeaponObj;
         private GameObject _muzzleFlashObj;
@@ -169,6 +171,7 @@ namespace HomeTownStory.Character
         {
             if (RightHandMount == null) return;
             if (_currentWeaponObj != null) Destroy(_currentWeaponObj);
+            EquippedWeaponKind = weaponKind;
             if (weaponKind == 0) return; // Fist
 
             _currentWeaponObj = new GameObject($"HeldWeapon_{weaponKind}");
@@ -212,6 +215,13 @@ namespace HomeTownStory.Character
                 MakeBlock("Tube",   _currentWeaponObj.transform, new Vector3(0f, 0.12f, 0.26f),  new Vector3(0.20f, 0.20f, 1.05f), olive);
                 MakeBlock("Tip",    _currentWeaponObj.transform, new Vector3(0f, 0.12f, 0.82f),  new Vector3(0.22f, 0.22f, 0.14f), Palette.CreateMaterial(Palette.CarRed, 0.3f));
                 muzzleZ = 0.92f;
+            }
+            else if (weaponKind == 6) // Police Wooden Lathi / Baton Stick!
+            {
+                MakeBlock("Grip",  _currentWeaponObj.transform, new Vector3(0f, 0.02f, 0.06f), new Vector3(0.07f, 0.07f, 0.24f), metal);
+                MakeBlock("Shaft", _currentWeaponObj.transform, new Vector3(0f, 0.02f, 0.54f), new Vector3(0.065f, 0.065f, 0.86f), wood);
+                MakeBlock("Tip",   _currentWeaponObj.transform, new Vector3(0f, 0.02f, 0.99f), new Vector3(0.075f, 0.075f, 0.08f), silver);
+                muzzleZ = 1.02f;
             }
             else // Grenade
             {

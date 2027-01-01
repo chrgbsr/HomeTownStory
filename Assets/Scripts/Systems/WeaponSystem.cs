@@ -89,9 +89,7 @@ namespace HomeTownStory.Systems
             if (CurrentWeapon == WeaponKind.Fist)
             {
                 _cooldown = 0.34f;
-                // Swing arm animation
-                if (_player.CharacterVisual?.RightArmPivot != null)
-                    _player.CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-95f, 0f, 0f);
+                _player.TriggerPunchAnim();
                 AudioManager.Instance?.PlayPunch();
 
                 Collider[] hits = Physics.OverlapSphere(origin + forward * 1.6f, 1.85f);
@@ -125,6 +123,8 @@ namespace HomeTownStory.Systems
             if (CurrentWeapon == WeaponKind.Grenade || CurrentWeapon == WeaponKind.Launcher)
             {
                 _cooldown = CurrentWeapon == WeaponKind.Grenade ? 0.9f : 1.0f;
+                if (CurrentWeapon == WeaponKind.Grenade) _player.TriggerThrowAnim();
+                else _player.TriggerShootAnim(true);
                 SpawnExplosion(origin + forward * 10f, 7.5f, 110f);
                 return;
             }
@@ -136,6 +136,7 @@ namespace HomeTownStory.Systems
             else if (CurrentWeapon == WeaponKind.SMG) AudioManager.Instance?.PlaySMG();
             else AudioManager.Instance?.PlayPistol();
 
+            _player.TriggerShootAnim(CurrentWeapon == WeaponKind.Shotgun);
             _player.CharacterVisual?.TriggerMuzzleFlash();
             SpawnComicBurst(_player.CharacterVisual?.MuzzlePoint != null ? _player.CharacterVisual.MuzzlePoint.position : origin + forward * 1.2f, Palette.SunWarm, 3);
 
