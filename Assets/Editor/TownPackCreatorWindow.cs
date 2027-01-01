@@ -336,11 +336,12 @@ namespace HomeTownStory.EditorTools
                 });
             }
             registry.defaultTownId = pack.townId;
-            // Phase 6: Second Test Town Pack (Banswara) proving zero core code changes!
+            // Phase 6: Second Test Town Pack (Banswara) + Third Town Pack (Northreach — Full Bakchodi Edition!)
             CreateBanswaraTestPack(registry);
+            CreateNorthreachPack(registry);
             EditorUtility.SetDirty(registry);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[TownPackCreator] Generated Kushalgarh + Banswara Town Packs.");
+            Debug.Log($"[TownPackCreator] Generated Kushalgarh + Banswara + Northreach Town Packs.");
             return registry;
         }
 
@@ -380,6 +381,63 @@ namespace HomeTownStory.EditorTools
             if (!registry.towns.Exists(e => string.Equals(e.townId, bp.townId, StringComparison.OrdinalIgnoreCase)))
             {
                 registry.towns.Add(new TownRegistryEntry { townId = bp.townId, displayName = bp.displayName, addressableKey = bp.addressablePackKey, bundledInBaseInstall = true, directReference = bp });
+            }
+        }
+
+        private static void CreateNorthreachPack(TownPackRegistry registry)
+        {
+            string path = "Assets/Data/TownPacks/TownPack_northreach.asset";
+            var ex = AssetDatabase.LoadAssetAtPath<TownPackData>(path);
+            if (ex != null) AssetDatabase.DeleteAsset(path);
+
+            var np = CreateInstance<TownPackData>();
+            np.townId = "northreach";
+            np.displayName = "Northreach";
+            np.regionLabel = "Northern Fjord, Ruins & Fortress (Bakchodi Edition)";
+            np.bundledInBaseInstall = true;
+            np.addressablePackKey = "town_pack_northreach";
+            np.osmAttribution = "Game prompt copied from 3dai.in (Northreach) — HomeTown Story Android Edition";
+            np.groundSizeXZ = new Vector2(10000f, 10000f);
+            np.playerSpawnPosition = new Vector3(0f, 1.2f, -18f);
+
+            // Scenic highway connecting Fjord Village -> Pine Forest -> Ancient Ruins -> Highlands -> Mountain Fortress!
+            np.roads.Add(new TownRoadSegment { roadName = "Northreach King Road", width = 14f, isMainRoad = true, pointsXZ = new List<Vector2> { new Vector2(0, -140), new Vector2(0, 0), new Vector2(-35, 110), new Vector2(65, 220), new Vector2(0, 360) } });
+            np.roads.Add(new TownRoadSegment { roadName = "Ruins Crossway", width = 11.5f, isMainRoad = true, pointsXZ = new List<Vector2> { new Vector2(-140, 120), new Vector2(150, 120) } });
+            np.roads.Add(new TownRoadSegment { roadName = "Highland Loop", width = 11f, isMainRoad = false, pointsXZ = new List<Vector2> { new Vector2(-110, -60), new Vector2(110, -60), new Vector2(110, 260), new Vector2(-110, 260), new Vector2(-110, -60) } });
+
+            // 1. Fjord Village
+            np.buildings.Add(BStatic("nr_longhouse", "Fjord Longhouse (Safe)", BuildingCategory.Safehouse, -26, -24, 18, 12, 7.2f, 2, true));
+            np.buildings.Add(BStatic("nr_market", "Bakchodi Bazaar", BuildingCategory.Market, 28, -22, 18, 11, 6.2f, 4, false));
+            np.buildings.Add(BStatic("nr_weapons", "Desi Talwar Shop", BuildingCategory.WeaponShop, -52, -22, 12, 9, 5.5f, 1, true));
+            np.buildings.Add(BStatic("nr_police", "Thana Northreach", BuildingCategory.PoliceStation, 56, -22, 14, 10, 6.5f, 5, true));
+            // 2. Pine Forest Clearing
+            np.buildings.Add(BStatic("nr_forest_park", "Pine Forest Mist", BuildingCategory.Park, -68, 95, 42, 34, 2.0f, 3, false));
+            // 3. Ancient Ruins (protected!)
+            np.buildings.Add(BStatic("nr_ruins", "Ancient Ruins Ring", BuildingCategory.Temple, 86, 128, 26, 22, 14.0f, 0, false));
+            // 4. Highlands Alliance Camp
+            np.buildings.Add(BStatic("nr_highland", "Highland Watchtower", BuildingCategory.Tehsil, -86, 220, 18, 16, 16.0f, 2, false));
+            np.buildings.Add(BStatic("nr_hosp", "Chai-Kadha Clinic", BuildingCategory.Hospital, 44, 210, 16, 12, 7.0f, 0, true));
+            // 5. Mountain Fortress & Blazing Beacon!
+            np.buildings.Add(BStatic("nr_fortress", "Mountain Fortress Beacon", BuildingCategory.Fort, 0, 340, 44, 34, 22.0f, 2, false));
+
+            np.waterBodies.Add(new TownWaterBodySpec { name = "Northern Fjord Bay", centerXZ = new Vector2(0f, -96f), fallbackSizeXZ = new Vector2(180f, 55f) });
+            np.waterBodies.Add(new TownWaterBodySpec { name = "Misty Forest River", centerXZ = new Vector2(-38f, 44f), fallbackSizeXZ = new Vector2(28f, 56f) });
+
+            for (int t = 0; t < 28; t++)
+            {
+                float tx = (t % 2 == 0 ? -1 : 1) * (28f + (t * 7f) % 130f);
+                float tz = 15f + (t * 11f) % 270f;
+                np.trees.Add(new TownTreeSpec { positionXZ = new Vector2(tx, tz), scale = UnityEngine.Random.Range(1.0f, 1.5f) });
+            }
+
+            np.vehicleSpawns.Add(new TownVehicleSpawnSpec { spawnId = "nr_super", kind = VehicleKind.Supercar, position = new Vector3(5f, 0f, -14f), rotationY = 0f });
+            np.vehicleSpawns.Add(new TownVehicleSpawnSpec { spawnId = "nr_bike", kind = VehicleKind.Superbike, position = new Vector3(-5f, 0f, -14f), rotationY = 0f });
+            np.travelLinks.Add(new TownTravelLink { targetTownId = "kushalgarh", mode = TravelMode.Plane, ticketCost = 0 });
+
+            AssetDatabase.CreateAsset(np, path);
+            if (!registry.towns.Exists(e => string.Equals(e.townId, np.townId, StringComparison.OrdinalIgnoreCase)))
+            {
+                registry.towns.Add(new TownRegistryEntry { townId = np.townId, displayName = np.displayName, addressableKey = np.addressablePackKey, bundledInBaseInstall = true, directReference = np });
             }
         }
 

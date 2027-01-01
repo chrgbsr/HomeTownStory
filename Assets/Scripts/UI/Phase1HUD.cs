@@ -357,12 +357,12 @@ namespace HomeTownStory.UI
             {
                 addBtn("ROAD → KUSHALGARH", Palette.ButtonPositive, () => { ToggleSettings(); _onTravelTown?.Invoke("kushalgarh"); });
                 addBtn("TRAIN → BANSWARA", Palette.ArmourBlue, () => { ToggleSettings(); _onTravelTown?.Invoke("banswara"); });
-                addBtn("PLANE → BANSWARA", Palette.AccentMarigold, () => { ToggleSettings(); _onTravelTown?.Invoke("banswara"); });
+                addBtn("PLANE → NORTHREACH", Palette.AccentMarigold, () => { ToggleSettings(); _onTravelTown?.Invoke("northreach"); });
             }
             else if (tab == 5) // CREDITS (cleanly inside Settings > Credits!)
             {
                 var cr = MakeText("CreditsTxt", _settingsContent,
-                    "HOMETOWN STORY  —  v1.5.0\n\n" +
+                    "HOMETOWN STORY  —  v1.6.0\n\n" +
                     "Original 3D Open-World Action-Adventure (Unity 6 URP, Android)\n\n" +
                     "Map & Road Data:\n" +
                     "Map data © OpenStreetMap contributors (openstreetmap.org)\n\n" +
