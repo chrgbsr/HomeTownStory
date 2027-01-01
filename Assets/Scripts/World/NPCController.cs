@@ -305,6 +305,13 @@ namespace HomeTownStory.World
             if (visual.LeftLegPivot != null) visual.LeftLegPivot.localRotation = Quaternion.Lerp(visual.LeftLegPivot.localRotation, Quaternion.identity, Time.deltaTime * 8f);
             if (visual.RightLegPivot != null) visual.RightLegPivot.localRotation = Quaternion.Lerp(visual.RightLegPivot.localRotation, Quaternion.identity, Time.deltaTime * 8f);
         }
+
+        public void SetPoliceTier(int tier)
+        {
+            policeTier = tier;
+            if (isPolice && visual != null)
+                visual.EquipWeaponVisual(tier >= 2 ? 1 : 6); // 6 = wooden lathi/stick, 1 = Pistol!
+        }
     }
 
     public static class NPCSpawner
@@ -320,13 +327,6 @@ namespace HomeTownStory.World
                 SpawnOne(root, spawn, publicSpots, player, false, false, false, i);
             }
             return root;
-        }
-
-        public void SetPoliceTier(int tier)
-        {
-            policeTier = tier;
-            if (isPolice && visual != null)
-                visual.EquipWeaponVisual(tier >= 2 ? 1 : 6); // 6 = wooden lathi/stick, 1 = Pistol!
         }
 
         public static NPCWalker SpawnOne(Transform parent, Vector3 pos, List<Vector3> waypoints, PlayerController player, bool isPolice, bool isZombie, bool isBoss, int seed, int polTier = 1)
