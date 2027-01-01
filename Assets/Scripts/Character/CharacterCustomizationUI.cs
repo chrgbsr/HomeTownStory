@@ -20,6 +20,8 @@ namespace HomeTownStory.Character
         private VoxelCharacterBuilder _previewBuilder;
         private Transform _previewStage;
         private Camera _previewCam;
+        private Camera _hiddenMainCam;
+        private Light _hiddenMainLight;
         private Action<CharacterCustomizationData> _onPlayConfirmed;
 
         private Text _hairLabel;
@@ -37,8 +39,15 @@ namespace HomeTownStory.Character
             var ui = go.AddComponent<CharacterCustomizationUI>();
             ui._draft = initial != null ? initial.Clone() : new CharacterCustomizationData();
             ui._onPlayConfirmed = onPlay;
-            ui.BuildStage();
             ui.BuildCanvas();
+            try
+            {
+                ui.BuildStage();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[CharacterCustomizationUI] Stage preview failed: {ex.Message}");
+            }
             return ui;
         }
 
@@ -56,6 +65,16 @@ namespace HomeTownStory.Character
 
         private void BuildStage()
         {
+            // Temporarily hide Main Camera & sun light so URP cleanly renders ONLY the customization preview!
+            _hiddenMainCam = Camera.main;
+            if (_hiddenMainCam != null) _hiddenMainCam.enabled = false;
+            var mainSun = GameObject.Find("SunLight_Directional");
+            if (mainSun != null)
+            {
+                _hiddenMainLight = mainSun.GetComponent<Light>();
+                if (_hiddenMainLight != null) _hiddenMainLight.enabled = false;
+            }
+
             _previewStage = new GameObject("PreviewStage").transform;
             _previewStage.SetParent(transform, false);
             _previewStage.position = new Vector3(0f, -50f, 0f); // Isolated below world
@@ -78,28 +97,28 @@ namespace HomeTownStory.Character
             ring.GetComponent<Renderer>().sharedMaterial = Palette.CreateMaterial(Palette.AccentMarigold, 0.3f);
             Destroy(ring.GetComponent<Collider>());
 
-            // Preview character
+            // Preview character (facing camera on +Z!)
             var charGo = new GameObject("PreviewCharacter");
             charGo.transform.SetParent(_previewStage, false);
             charGo.transform.localPosition = Vector3.zero;
-            charGo.transform.localRotation = Quaternion.Euler(0f, 165f, 0f);
+            charGo.transform.localRotation = Quaternion.Euler(0f, 15f, 0f);
             _previewBuilder = charGo.AddComponent<VoxelCharacterBuilder>();
             _previewBuilder.Build(_draft);
 
-            // Key light
+            // Front warm key light pointing toward character face
             var lightGo = new GameObject("PreviewLight");
             lightGo.transform.SetParent(_previewStage, false);
-            lightGo.transform.localRotation = Quaternion.Euler(35f, -35f, 0f);
+            lightGo.transform.localRotation = Quaternion.Euler(28f, 155f, 0f);
             var lt = lightGo.AddComponent<Light>();
             lt.type = LightType.Directional;
             lt.color = Palette.SunWarm;
-            lt.intensity = 1.4f;
+            lt.intensity = 1.55f;
 
-            // Camera framing character on left half of landscape screen
+            // Camera framing character clearly on left half of landscape screen
             var camGo = new GameObject("PreviewCamera");
             camGo.transform.SetParent(_previewStage, false);
-            camGo.transform.localPosition = new Vector3(1.15f, 1.35f, 3.65f);
-            camGo.transform.LookAt(_previewStage.position + new Vector3(0.65f, 1.0f, 0f));
+            camGo.transform.localPosition = new Vector3(1.05f, 1.32f, 3.6f);
+            camGo.transform.LookAt(_previewStage.position + new Vector3(0.62f, 0.96f, 0f));
             _previewCam = camGo.AddComponent<Camera>();
             _previewCam.clearFlags = CameraClearFlags.SolidColor;
             _previewCam.backgroundColor = Palette.SkyTop;
@@ -137,7 +156,7 @@ namespace HomeTownStory.Character
             scaler.matchWidthOrHeight = 0.5f;
             canvasGo.AddComponent<GraphicRaycaster>();
 
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = Palette.GetUIFont();
 
             // Title badge top-left
             var title = MakeText("Title", canvasGo.transform, "HOMETOWN STORY", 36, FontStyle.Bold, Palette.AccentMarigold, font);
@@ -248,9 +267,18 @@ namespace HomeTownStory.Character
             SaveManager.Data.hasCompletedCustomization = true;
             SaveManager.Save();
 
+            if (_hiddenMainCam != null) _hiddenMainCam.enabled = true;
+            if (_hiddenMainLight != null) _hiddenMainLight.enabled = true;
+
             var callback = _onPlayConfirmed;
             Destroy(gameObject);
             callback?.Invoke(_draft);
+        }
+
+        private void OnDestroy()
+        {
+            if (_hiddenMainCam != null) _hiddenMainCam.enabled = true;
+            if (_hiddenMainLight != null) _hiddenMainLight.enabled = true;
         }
 
         private RectTransform MakePanel(string name, Transform parent, Color col)

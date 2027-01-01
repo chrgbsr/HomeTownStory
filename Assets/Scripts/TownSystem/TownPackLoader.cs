@@ -9,8 +9,8 @@ namespace HomeTownStory.TownSystem
 {
     /// <summary>
     /// Asynchronously loads and unloads Town Packs via Unity Addressables
-    /// (supporting Play Asset Delivery for downloadable towns), with a clean
-    /// direct-reference fallback for fast offline Editor testing.
+    /// (for downloadable Play Asset Delivery towns). Bundled base towns with a
+    /// direct reference load instantaneously with zero network or Addressables errors!
     /// </summary>
     public class TownPackLoader : MonoBehaviour
     {
@@ -33,21 +33,42 @@ namespace HomeTownStory.TownSystem
             TownPackData loaded = null;
             TownRegistryEntry entry = registry != null ? registry.FindEntry(townId) : null;
 
-            if (entry != null && !string.IsNullOrEmpty(entry.addressableKey))
+            // Fast path for bundled base-install towns (instant, offline, zero Addressables catalog failure!)
+            if (entry != null && entry.bundledInBaseInstall && entry.directReference != null)
             {
-                var handle = Addressables.LoadAssetAsync<TownPackData>(entry.addressableKey);
-                yield return handle;
-
-                if (handle.Status == AsyncOperationStatus.Succeeded)
+                ReleasePreviousHandle();
+                loaded = entry.directReference;
+                yield return null;
+            }
+            else if (entry != null && !string.IsNullOrEmpty(entry.addressableKey))
+            {
+                AsyncOperationHandle<TownPackData> handle;
+                bool started = false;
+                try
                 {
-                    ReleasePreviousHandle();
-                    _currentHandle = handle;
-                    loaded = handle.Result;
+                    handle = Addressables.LoadAssetAsync<TownPackData>(entry.addressableKey);
+                    started = true;
                 }
-                else
+                catch (Exception ex)
                 {
-                    Addressables.Release(handle);
-                    Debug.LogWarning($"[TownPackLoader] Addressable '{entry.addressableKey}' unavailable offline; trying direct reference.");
+                    Debug.LogWarning($"[TownPackLoader] Addressables unavailable ({ex.Message}); using fallback.");
+                    handle = default;
+                }
+
+                if (started)
+                {
+                    yield return handle;
+                    if (handle.Status == AsyncOperationStatus.Succeeded)
+                    {
+                        ReleasePreviousHandle();
+                        _currentHandle = handle;
+                        loaded = handle.Result;
+                    }
+                    else
+                    {
+                        Addressables.Release(handle);
+                        Debug.LogWarning($"[TownPackLoader] Addressable '{entry.addressableKey}' unavailable offline; trying direct reference.");
+                    }
                 }
             }
 

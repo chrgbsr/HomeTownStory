@@ -52,14 +52,43 @@ namespace HomeTownStory.Core
 
         private void Start()
         {
-            if (alwaysShowCustomizationOnBoot || !SaveManager.Data.hasCompletedCustomization)
+            try
             {
-                CharacterCustomizationUI.Show(SaveManager.Data.character, OnCharacterConfirmed);
+                if (alwaysShowCustomizationOnBoot || !SaveManager.Data.hasCompletedCustomization)
+                {
+                    CharacterCustomizationUI.Show(SaveManager.Data.character, OnCharacterConfirmed);
+                }
+                else
+                {
+                    StartGameWithTown(SaveManager.Data.currentTownId);
+                }
             }
-            else
+            catch (System.Exception ex)
             {
-                StartGameWithTown(SaveManager.Data.currentTownId);
+                ShowEmergencyMessage($"Startup Error:\n{ex.Message}");
+                Debug.LogException(ex);
             }
+        }
+
+        private void ShowEmergencyMessage(string msg)
+        {
+            var go = new GameObject("EmergencyErrorOverlay");
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 999;
+            var txtGo = new GameObject("Msg");
+            txtGo.transform.SetParent(go.transform, false);
+            var txt = txtGo.AddComponent<UnityEngine.UI.Text>();
+            txt.font = Palette.GetUIFont();
+            txt.fontSize = 24;
+            txt.color = Palette.TextPrimary;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.text = msg;
+            var rt = txt.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(40f, 40f);
+            rt.offsetMax = new Vector2(-40f, -40f);
         }
 
         private void OnCharacterConfirmed(CharacterCustomizationData customData)
@@ -114,6 +143,12 @@ namespace HomeTownStory.Core
                 var mainCam = Camera.main;
                 GameObject camGo = mainCam != null ? mainCam.gameObject : new GameObject("Main Camera");
                 camGo.tag = "MainCamera";
+                var camComp = camGo.GetComponent<Camera>();
+                if (camComp != null)
+                {
+                    camComp.enabled = true;
+                    camComp.clearFlags = CameraClearFlags.Skybox;
+                }
                 _cameraRig = camGo.GetComponent<DualViewCameraRig>();
                 if (_cameraRig == null) _cameraRig = camGo.AddComponent<DualViewCameraRig>();
             }

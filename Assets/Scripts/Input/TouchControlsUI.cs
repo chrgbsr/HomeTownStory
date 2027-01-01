@@ -325,7 +325,7 @@ namespace HomeTownStory.InputSystemBridge
             txt.color = Palette.TextPrimary;
             txt.fontSize = 20;
             txt.fontStyle = FontStyle.Bold;
-            txt.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            txt.font = Palette.GetUIFont();
             return rt;
         }
 

@@ -4,8 +4,8 @@ namespace HomeTownStory.Core
 {
     /// <summary>
     /// Single source of truth for all HomeTown Story colors and shared URP materials.
-    /// Art Bible: Colourful blocky voxel/low-poly Rajasthani small-town world,
-    /// chunky characters, warm afternoon sunlight with cool slate shadow bounce.
+    /// Uses pre-bundled Resources/BaseMaterials templates so Android IL2CPP builds
+    /// NEVER strip URP shaders at export time.
     /// </summary>
     public static class Palette
     {
@@ -40,8 +40,8 @@ namespace HomeTownStory.Core
         public static readonly Color HealthRed       = Hex("#E74C3C");
         public static readonly Color ArmourBlue      = Hex("#3498DB");
         public static readonly Color StaminaYellow   = Hex("#F1C40F");
-        public static readonly Color PanelDark       = new Color(0.08f, 0.10f, 0.14f, 0.84f);
-        public static readonly Color PanelLight      = new Color(0.16f, 0.20f, 0.27f, 0.90f);
+        public static readonly Color PanelDark       = new Color(0.08f, 0.10f, 0.14f, 0.88f);
+        public static readonly Color PanelLight      = new Color(0.16f, 0.20f, 0.27f, 0.92f);
         public static readonly Color TextPrimary     = Hex("#F8F5EF");
         public static readonly Color TextMuted       = Hex("#C4BFB3");
         public static readonly Color ButtonNeutral   = Hex("#2D3542");
@@ -85,7 +85,10 @@ namespace HomeTownStory.Core
             Hex("#C94032"), Hex("#2A5E8C")
         };
 
-        private static Shader _cachedShader;
+        private static Material _baseLitTemplate;
+        private static Material _baseUnlitTemplate;
+        private static Material _baseSkyTemplate;
+        private static Font _cachedFont;
 
         public static Color Hex(string hex)
         {
@@ -94,23 +97,75 @@ namespace HomeTownStory.Core
             return new Color(1f, 0f, 1f, 1f);
         }
 
-        public static Shader GetDefaultShader()
+        public static Font GetUIFont()
         {
-            if (_cachedShader != null) return _cachedShader;
-            _cachedShader = Shader.Find("Universal Render Pipeline/Simple Lit");
-            if (_cachedShader == null)
-                _cachedShader = Shader.Find("Universal Render Pipeline/Lit");
-            if (_cachedShader == null)
-                _cachedShader = Shader.Find("Standard");
-            return _cachedShader;
+            if (_cachedFont != null) return _cachedFont;
+            _cachedFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (_cachedFont == null)
+                _cachedFont = Font.CreateDynamicFontFromOSFont("sans-serif", 20);
+            return _cachedFont;
+        }
+
+        private static Material LoadTemplate(string resourcePath, ref Material cache, params string[] shaderFallbacks)
+        {
+            if (cache != null) return cache;
+
+            var res = Resources.Load<Material>(resourcePath);
+            if (res != null && res.shader != null && res.shader.isSupported)
+            {
+                cache = res;
+                return cache;
+            }
+
+            foreach (var name in shaderFallbacks)
+            {
+                var sh = Shader.Find(name);
+                if (sh != null && sh.isSupported)
+                {
+                    cache = new Material(sh);
+                    return cache;
+                }
+            }
+            return null;
         }
 
         public static Material CreateMaterial(Color color, float smoothness = 0.15f, float metallic = 0f, bool emissive = false)
         {
-            Shader shader = GetDefaultShader();
-            var mat = new Material(shader);
+            Material template = LoadTemplate(
+                "BaseMaterials/SimpleLit",
+                ref _baseLitTemplate,
+                "Universal Render Pipeline/Simple Lit",
+                "Universal Render Pipeline/Lit",
+                "Standard",
+                "Universal Render Pipeline/Unlit",
+                "Unlit/Color");
+
+            if (template == null)
+            {
+                template = LoadTemplate(
+                    "BaseMaterials/Unlit",
+                    ref _baseUnlitTemplate,
+                    "Universal Render Pipeline/Unlit",
+                    "Sprites/Default",
+                    "UI/Default");
+            }
+
+            Material mat;
+            if (template != null && template.shader != null)
+            {
+                mat = new Material(template);
+            }
+            else
+            {
+                // Absolute last resort: clone material off a temporary primitive (never throws ArgumentNullException)
+                var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                mat = new Material(tmp.GetComponent<Renderer>().sharedMaterial);
+                Object.Destroy(tmp);
+            }
+
             mat.color = color;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
             if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", smoothness);
             if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
@@ -125,10 +180,14 @@ namespace HomeTownStory.Core
 
         public static Material CreateSkyMaterial()
         {
-            Shader sky = Shader.Find("Skybox/Procedural");
-            if (sky != null)
+            Material template = LoadTemplate(
+                "BaseMaterials/ProceduralSky",
+                ref _baseSkyTemplate,
+                "Skybox/Procedural");
+
+            if (template != null && template.shader != null)
             {
-                var mat = new Material(sky);
+                var mat = new Material(template);
                 if (mat.HasProperty("_SkyTint")) mat.SetColor("_SkyTint", SkyTop);
                 if (mat.HasProperty("_GroundColor")) mat.SetColor("_GroundColor", SkyHorizon);
                 if (mat.HasProperty("_AtmosphereThickness")) mat.SetFloat("_AtmosphereThickness", 1.1f);
