@@ -58,7 +58,6 @@ namespace HomeTownStory.UI
         private void Build(Transform root, TownPackData town)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
             // Top-left stat card
             var card = MakePanel("StatusCard", root, new Vector2(0f, 1f), new Vector2(158f, -68f), new Vector2(280f, 106f), Palette.PanelDark);

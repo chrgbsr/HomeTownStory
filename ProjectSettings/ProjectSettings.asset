@@ -37,7 +37,7 @@ PlayerSettings:
   scriptingBackend:
     Android: 1
   AndroidTargetArchitectures: 2
-  AndroidMinSdkVersion: 24
+  AndroidMinSdkVersion: 25
   m_ActiveColorSpace: 1
   androidUseAPKExpansionFiles: 0
   AndroidBundleVersionCode: 1

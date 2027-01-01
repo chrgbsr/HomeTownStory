@@ -138,7 +138,6 @@ namespace HomeTownStory.Character
             canvasGo.AddComponent<GraphicRaycaster>();
 
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 
             // Title badge top-left
             var title = MakeText("Title", canvasGo.transform, "HOMETOWN STORY", 36, FontStyle.Bold, Palette.AccentMarigold, font);

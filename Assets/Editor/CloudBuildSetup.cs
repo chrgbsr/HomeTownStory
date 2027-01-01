@@ -45,13 +45,13 @@ namespace HomeTownStory.EditorTools
             Debug.Log("[CloudBuildSetup] Automated Phase 1 setup complete!");
         }
 
-        public static void PreExport()
+#if UNITY_CLOUD_BUILD
+        public static void PreExport(UnityEngine.CloudBuild.BuildManifestObject manifest)
         {
             SetupProject();
         }
-
-#if UNITY_CLOUD_BUILD
-        public static void PreExport(UnityEngine.CloudBuild.BuildManifestObject manifest)
+#else
+        public static void PreExport()
         {
             SetupProject();
         }
@@ -69,7 +69,7 @@ namespace HomeTownStory.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
             PlayerSettings.colorSpace = ColorSpace.Linear;
         }
 
@@ -89,7 +89,15 @@ namespace HomeTownStory.EditorTools
             }
 
             GraphicsSettings.defaultRenderPipeline = urp;
-            QualitySettings.renderPipeline = urp;
+            // Also ensure QualitySettings for all tiers keep the URP asset and safe Android defaults
+            int prevLevel = QualitySettings.GetQualityLevel();
+            int count = QualitySettings.names.Length;
+            for (int i = 0; i < count; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = urp;
+            }
+            QualitySettings.SetQualityLevel(prevLevel, false);
         }
 
         private static void BuildMainScene(TownPackRegistry registry)

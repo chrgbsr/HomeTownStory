@@ -30,7 +30,7 @@ namespace HomeTownStory.Core
                 case GraphicsTier.Low:
                     Application.targetFrameRate = 30;
                     QualitySettings.globalTextureMipmapLimit = 1;
-                    QualitySettings.shadows = ShadowQuality.Disable;
+                    QualitySettings.shadows = UnityEngine.ShadowQuality.Disable;
                     QualitySettings.shadowDistance = 0f;
                     QualitySettings.lodBias = 0.6f;
                     if (urp != null)
@@ -45,7 +45,7 @@ namespace HomeTownStory.Core
                 case GraphicsTier.Medium:
                     Application.targetFrameRate = 30;
                     QualitySettings.globalTextureMipmapLimit = 0;
-                    QualitySettings.shadows = ShadowQuality.HardOnly;
+                    QualitySettings.shadows = UnityEngine.ShadowQuality.HardOnly;
                     QualitySettings.shadowDistance = 45f;
                     QualitySettings.lodBias = 1.0f;
                     if (urp != null)
@@ -60,7 +60,7 @@ namespace HomeTownStory.Core
                 case GraphicsTier.High:
                     Application.targetFrameRate = 60;
                     QualitySettings.globalTextureMipmapLimit = 0;
-                    QualitySettings.shadows = ShadowQuality.All;
+                    QualitySettings.shadows = UnityEngine.ShadowQuality.All;
                     QualitySettings.shadowDistance = 75f;
                     QualitySettings.lodBias = 1.5f;
                     if (urp != null)
