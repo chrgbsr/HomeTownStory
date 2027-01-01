@@ -6,10 +6,10 @@ using UnityEngine;
 namespace HomeTownStory.World
 {
     /// <summary>
-    /// Physics-enabled townsfolk NPCs with:
-    /// - Real Rigidbody + CapsuleCollider (reacts to punches, weapons, vehicles!)
-    /// - Knockback tumble, cartoon star sparks, recovery, and ₹ cash drops
-    /// - Authentic Hindi speech bubbles when approached, punched, or honked at
+    /// Detailed physics-enabled NPCs with:
+    /// - Real limb-by-limb RAGDOLL tumble physics on knockout (zero gore!)
+    /// - REAL spoken Hindi VOICE via Android native offline TTS (NO floating text bubbles!)
+    /// - Unmistakable Police uniform + held pistol for Police Officers
     /// </summary>
     [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
     public class NPCWalker : MonoBehaviour
@@ -19,6 +19,7 @@ namespace HomeTownStory.World
         public float pauseTimer;
         public float health = 60f;
         public bool isPolice;
+        public bool isFemale;
         public bool isZombie;
         public bool isBoss;
         public VoxelCharacterBuilder visual;
@@ -29,34 +30,39 @@ namespace HomeTownStory.World
         private float _phase;
         private int _wpIndex;
         private float _stunTimer;
-        private float _speechTimer;
-        private TextMesh _speechBubble;
         private float _attackCooldown;
+        private float _voiceCooldown;
         private bool _isDead;
 
-        private static readonly string[] FriendlyHindi =
+        private static readonly string[] FriendlyHindiMale =
         {
-            "Namaste bhai!", "Chai garam hai!", "Aaj mausam mast hai!",
-            "Shreenath Computers aage hai!", "Bazaar mein bheed hai!",
-            "Kya mast gaadi hai!", "Kushalgarh ki shaan!", "Ram Ram ji!",
-            "Stadium chalte hain!", "Thanda pani piyoge?"
+            "नमस्ते भाई!", "चाय गरम है!", "आज मौसम बहुत अच्छा है!",
+            "श्रीनाथ कंप्यूटर्स पास में है!", "बाज़ार में भीड़ है!",
+            "क्या मस्त गाड़ी है!", "कुशलगढ़ की शान!", "राम राम जी!"
         };
-
-        private static readonly string[] HitHindi =
+        private static readonly string[] FriendlyHindiFemale =
         {
-            "Arre bhai kya kar raha hai!", "Bachao! Police bulao!",
-            "Mera haath toot gaya!", "Dhyan se dekh ke chal!",
-            "Arre baap re!", "Bhaago yahan se!"
+            "नमस्ते जी!", "आप कैसे हैं?", "बाज़ार में बहुत भीड़ है!",
+            "आज धूप तेज़ है!", "क्या बढ़िया दिन है!",
+            "कुशलगढ़ बहुत सुंदर है!", "राम राम सा!"
         };
-
+        private static readonly string[] HitHindiMale =
+        {
+            "अरे भाई क्या कर रहे हो!", "बचाओ! पुलिस बुलाओ!",
+            "अरे बाप रे!", "ध्यान से चलो भाई!"
+        };
+        private static readonly string[] HitHindiFemale =
+        {
+            "अरे! ये क्या कर रहे हो!", "बचाओ! कोई मदद करो!",
+            "पुलिस बुलाओ!", "ध्यान से चलो ना!"
+        };
         private static readonly string[] PoliceHindi =
         {
-            "Ruk ja! Haath upar!", "Police pakad legi!", "Gadi roko!"
+            "रुक जाओ! हाथ ऊपर करो!", "पुलिस पकड़ लेगी!", "गाड़ी रोको!"
         };
-
         private static readonly string[] ZombieHindi =
         {
-            "Brrrr... chai chahiye!", "Grrrr... bhaago!", "Brainsss!"
+            "अरे... भागो!", "चाय... चाहिए!"
         };
 
         private void Awake()
@@ -80,62 +86,76 @@ namespace HomeTownStory.World
                 _wpIndex = Random.Range(0, waypoints.Count);
                 targetPoint = waypoints[_wpIndex];
             }
-
-            // Floating Hindi dialogue bubble
-            var go = new GameObject("HindiSpeech");
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0f, isBoss ? 3.2f : 2.5f, 0f);
-            _speechBubble = go.AddComponent<TextMesh>();
-            _speechBubble.fontSize = 32;
-            _speechBubble.characterSize = 0.14f;
-            _speechBubble.fontStyle = FontStyle.Bold;
-            _speechBubble.anchor = TextAnchor.MiddleCenter;
-            _speechBubble.color = Palette.AccentMarigold;
-            _speechBubble.text = "";
         }
 
-        public void SayHindi(string line, float duration = 2.6f)
+        public void SayHindi(string line, float cooldown = 3f)
         {
-            if (_speechBubble == null) return;
-            _speechBubble.text = line;
-            _speechTimer = duration;
+            if (_voiceCooldown > 0f) return;
+            _voiceCooldown = cooldown;
+            var persona = isBoss ? VoicePersona.Boss
+                        : isZombie ? VoicePersona.Zombie
+                        : isPolice ? VoicePersona.Police
+                        : isFemale ? VoicePersona.VillagerFemale
+                        : VoicePersona.VillagerMale;
+            HindiVoiceManager.Instance?.Speak(line, persona, isPolice || isBoss);
         }
 
         public void TakeHit(float damage, Vector3 launchVelocity, bool raiseWanted = true)
         {
             if (_isDead) return;
             health -= damage;
-            _stunTimer = 1.4f;
+            _stunTimer = 1.5f;
             _rb.constraints = RigidbodyConstraints.None;
 #if UNITY_6000_0_OR_NEWER
             _rb.linearVelocity = launchVelocity;
 #else
             _rb.velocity = launchVelocity;
 #endif
-            _rb.angularVelocity = new Vector3(Random.Range(-6f, 6f), Random.Range(-3f, 3f), Random.Range(-6f, 6f));
+            _rb.angularVelocity = new Vector3(Random.Range(-8f, 8f), Random.Range(-4f, 4f), Random.Range(-8f, 8f));
 
-            AudioManager.Instance?.PlayCrash(0.32f);
             if (!isZombie && !isBoss && !isPolice)
             {
-                SayHindi(HitHindi[Random.Range(0, HitHindi.Length)], 2.8f);
-                if (raiseWanted)
-                    HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(1f);
+                var hitLines = isFemale ? HitHindiFemale : HitHindiMale;
+                SayHindi(hitLines[Random.Range(0, hitLines.Length)], 2.2f);
+                if (raiseWanted) HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(1f);
             }
             else if (isPolice)
             {
                 SayHindi(PoliceHindi[Random.Range(0, PoliceHindi.Length)], 2.2f);
-                if (raiseWanted)
-                    HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(1.5f);
+                if (raiseWanted) HomeTownStory.Systems.WantedSystem.Instance?.AddHeat(1.5f);
             }
 
             if (health <= 0f)
             {
                 _isDead = true;
+                TriggerLimbRagdoll(launchVelocity);
                 int reward = isBoss ? 2500 : (isZombie ? 120 : Random.Range(25, 95));
                 SaveManager.Data.money += reward;
                 if (isBoss) HomeTownStory.Systems.MissionManager.Instance?.NotifyBossDefeated();
                 if (isZombie) HomeTownStory.Systems.MissionManager.Instance?.NotifyZombieDefeated();
-                Destroy(gameObject, 2.2f);
+                Destroy(gameObject, 3.2f);
+            }
+        }
+
+        private void TriggerLimbRagdoll(Vector3 force)
+        {
+            if (visual == null) return;
+            Transform[] limbs = { visual.HeadPivot, visual.LeftArmPivot, visual.RightArmPivot, visual.LeftLegPivot, visual.RightLegPivot };
+            foreach (var limb in limbs)
+            {
+                if (limb == null) continue;
+                limb.SetParent(null, true);
+                var col = limb.gameObject.AddComponent<BoxCollider>();
+                col.size = new Vector3(0.28f, 0.42f, 0.28f);
+                var lrb = limb.gameObject.AddComponent<Rigidbody>();
+                lrb.mass = 8f;
+#if UNITY_6000_0_OR_NEWER
+                lrb.linearVelocity = force * Random.Range(0.75f, 1.3f) + new Vector3(Random.Range(-2f, 2f), Random.Range(1f, 3f), Random.Range(-2f, 2f));
+#else
+                lrb.velocity = force * Random.Range(0.75f, 1.3f) + new Vector3(Random.Range(-2f, 2f), Random.Range(1f, 3f), Random.Range(-2f, 2f));
+#endif
+                lrb.angularVelocity = new Vector3(Random.Range(-10f, 10f), Random.Range(-6f, 6f), Random.Range(-10f, 10f));
+                Destroy(limb.gameObject, 3.0f);
             }
         }
 
@@ -145,21 +165,13 @@ namespace HomeTownStory.World
             if (veh != null && veh.CurrentSpeedKmh > 14f)
             {
                 Vector3 dir = (transform.position - veh.transform.position).normalized + Vector3.up * 0.65f;
-                TakeHit(veh.CurrentSpeedKmh * 0.9f, dir * Mathf.Clamp(veh.CurrentSpeedKmh * 0.25f, 5f, 14f));
+                TakeHit(veh.CurrentSpeedKmh * 1.1f, dir * Mathf.Clamp(veh.CurrentSpeedKmh * 0.28f, 6f, 16f));
             }
         }
 
         private void Update()
         {
-            if (_speechBubble != null && _speechTimer > 0f)
-            {
-                _speechTimer -= Time.deltaTime;
-                var cam = Camera.main;
-                if (cam != null)
-                    _speechBubble.transform.rotation = Quaternion.LookRotation(_speechBubble.transform.position - cam.transform.position);
-                if (_speechTimer <= 0f) _speechBubble.text = "";
-            }
-
+            if (_voiceCooldown > 0f) _voiceCooldown -= Time.deltaTime;
             if (_isDead) return;
 
             if (_stunTimer > 0f)
@@ -167,7 +179,6 @@ namespace HomeTownStory.World
                 _stunTimer -= Time.deltaTime;
                 if (_stunTimer <= 0f)
                 {
-                    // Stand back up smoothly
                     float yaw = transform.eulerAngles.y;
                     transform.rotation = Quaternion.Euler(0f, yaw, 0f);
                     transform.position = new Vector3(transform.position.x, Mathf.Max(0.1f, transform.position.y), transform.position.z);
@@ -177,51 +188,41 @@ namespace HomeTownStory.World
                 return;
             }
 
-            // Friendly nearby Hindi greeting
-            if (playerRef != null && _speechTimer <= 0f && !isPolice && !isZombie && !isBoss)
+            // Friendly nearby spoken Hindi greeting
+            if (playerRef != null && _voiceCooldown <= 0f && !isPolice && !isZombie && !isBoss)
             {
                 float dp = Vector3.Distance(transform.position, playerRef.transform.position);
-                if (dp < 6.5f && Random.value < 0.004f)
-                    SayHindi(FriendlyHindi[Random.Range(0, FriendlyHindi.Length)], 2.8f);
+                if (dp < 6.0f && Random.value < 0.008f)
+                {
+                    var greetLines = isFemale ? FriendlyHindiFemale : FriendlyHindiMale;
+                    SayHindi(greetLines[Random.Range(0, greetLines.Length)], 7f);
+                }
             }
 
-            // Police / Zombie / Boss chase player
             bool chasing = (isZombie || isBoss || (isPolice && HomeTownStory.Systems.WantedSystem.Instance != null && HomeTownStory.Systems.WantedSystem.Instance.Stars > 0)) && playerRef != null;
             if (chasing)
             {
-                Vector3 toP = playerRef.transform.position - transform.position;
-                toP.y = 0f;
+                Vector3 toP = playerRef.transform.position - transform.position; toP.y = 0f;
                 float dp = toP.magnitude;
-                if (dp > 2.0f)
-                {
-                    float chaseSpd = isBoss ? 4.8f : (isPolice ? 5.2f : 3.1f);
-                    Vector3 d = toP / dp;
-                    MoveToward(d, chaseSpd);
-                }
+                if (dp > 2.2f)
+                    MoveToward(toP / dp, isBoss ? 4.8f : (isPolice ? 5.6f : 3.2f));
                 else
                 {
                     _attackCooldown -= Time.deltaTime;
                     if (_attackCooldown <= 0f)
                     {
                         _attackCooldown = isBoss ? 1.0f : 1.3f;
-                        if (isZombie) SayHindi(ZombieHindi[Random.Range(0, ZombieHindi.Length)], 1.8f);
-                        playerRef.ApplyDamage(isBoss ? 14f : (isPolice ? 8f : 7f));
+                        if (isZombie) SayHindi(ZombieHindi[Random.Range(0, ZombieHindi.Length)], 4f);
+                        playerRef.ApplyDamage(isBoss ? 14f : (isPolice ? 9f : 7f));
                     }
                 }
                 AnimateWalk();
                 return;
             }
 
-            if (pauseTimer > 0f)
-            {
-                pauseTimer -= Time.deltaTime;
-                AnimateIdle();
-                return;
-            }
-
+            if (pauseTimer > 0f) { pauseTimer -= Time.deltaTime; AnimateIdle(); return; }
             Vector3 to = targetPoint - transform.position; to.y = 0f;
-            float dist = to.magnitude;
-            if (dist < 2.8f)
+            if (to.magnitude < 2.8f)
             {
                 pauseTimer = Random.Range(1.2f, 3.8f);
                 if (waypoints != null && waypoints.Count > 0)
@@ -231,8 +232,7 @@ namespace HomeTownStory.World
                 }
                 return;
             }
-
-            MoveToward(to / dist, walkSpeed);
+            MoveToward(to.normalized, walkSpeed);
             AnimateWalk();
         }
 
@@ -254,7 +254,7 @@ namespace HomeTownStory.World
             if (visual.LeftLegPivot != null) visual.LeftLegPivot.localRotation = Quaternion.Euler(s, 0f, 0f);
             if (visual.RightLegPivot != null) visual.RightLegPivot.localRotation = Quaternion.Euler(-s, 0f, 0f);
             if (visual.LeftArmPivot != null) visual.LeftArmPivot.localRotation = Quaternion.Euler(-s * 0.7f, 0f, 4f);
-            if (visual.RightArmPivot != null) visual.RightArmPivot.localRotation = Quaternion.Euler(s * 0.7f, 0f, -4f);
+            if (visual.RightArmPivot != null && !isPolice) visual.RightArmPivot.localRotation = Quaternion.Euler(s * 0.7f, 0f, -4f);
         }
 
         private void AnimateIdle()
@@ -272,7 +272,6 @@ namespace HomeTownStory.World
             var root = new GameObject("TownNPCs").transform;
             root.SetParent(parent, false);
             if (publicSpots == null || publicSpots.Count == 0) return root;
-
             for (int i = 0; i < count; i++)
             {
                 Vector3 spawn = publicSpots[i % publicSpots.Count] + new Vector3(Random.Range(-6f, 6f), 0.1f, Random.Range(-6f, 6f));
@@ -283,32 +282,37 @@ namespace HomeTownStory.World
 
         public static NPCWalker SpawnOne(Transform parent, Vector3 pos, List<Vector3> waypoints, PlayerController player, bool isPolice, bool isZombie, bool isBoss, int seed)
         {
-            var go = new GameObject(isBoss ? "BossVillain" : isZombie ? $"Zombie_{seed}" : isPolice ? $"Police_{seed}" : $"NPC_{seed}");
+            bool female = !isPolice && !isBoss && !isZombie && (seed % 2 == 1);
+            var go = new GameObject(isBoss ? "BossVillain" : isZombie ? $"Zombie_{seed}" : isPolice ? $"Police_{seed}" : (female ? $"NPC_F_{seed}" : $"NPC_M_{seed}"));
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
 
             var vis = go.AddComponent<VoxelCharacterBuilder>();
+            int[] femaleShirts = { 1, 2, 4, 5, 7 }; // Warm magenta, red, marigold, teal, pink/saffron kurti/sari tones
+            int[] femalePants = { 0, 1, 3, 5, 6 };
             var data = new CharacterCustomizationData
             {
                 skinColorIndex = isZombie ? 3 : Random.Range(0, Palette.SkinTones.Length),
-                hairStyleIndex = Random.Range(0, 5),
+                hairStyleIndex = female ? 3 : Random.Range(0, 3),
                 hairColorIndex = Random.Range(0, 4),
-                shirtColorIndex = isBoss ? 2 : isPolice ? 1 : isZombie ? 3 : Random.Range(0, Palette.ClothingColors.Length),
-                pantsColorIndex = isPolice ? 8 : isBoss ? 8 : Random.Range(0, Palette.ClothingColors.Length),
+                shirtColorIndex = isBoss ? 2 : isZombie ? 3 : (female ? femaleShirts[Random.Range(0, femaleShirts.Length)] : Random.Range(0, Palette.ClothingColors.Length)),
+                pantsColorIndex = isBoss ? 8 : (female ? femalePants[Random.Range(0, femalePants.Length)] : Random.Range(0, Palette.ClothingColors.Length)),
                 shoeColorIndex = Random.Range(0, Palette.ShoeColors.Length),
-                accessoryIndex = isPolice ? 1 : isBoss ? 3 : (Random.value < 0.35f ? 2 : (Random.value < 0.5f ? 1 : 0)),
-                bodyScale = isBoss ? 1.45f : Random.Range(0.92f, 1.06f)
+                accessoryIndex = isBoss ? 3 : (female ? 0 : (Random.value < 0.35f ? 2 : (Random.value < 0.5f ? 1 : 0))),
+                bodyScale = isBoss ? 1.45f : (female ? Random.Range(0.90f, 0.98f) : Random.Range(0.96f, 1.07f))
             };
-            vis.Build(data);
+            vis.Build(data, isPolice, female);
+            if (isPolice) vis.EquipWeaponVisual(1); // Police officers visibly hold a Pistol!
 
             var walker = go.AddComponent<NPCWalker>();
             walker.visual = vis;
             walker.waypoints = waypoints;
             walker.playerRef = player;
             walker.isPolice = isPolice;
+            walker.isFemale = female;
             walker.isZombie = isZombie;
             walker.isBoss = isBoss;
-            walker.health = isBoss ? 400f : isPolice ? 90f : isZombie ? 50f : 60f;
+            walker.health = isBoss ? 400f : isPolice ? 95f : isZombie ? 50f : 60f;
             walker.walkSpeed = Random.Range(2.0f, 3.1f);
             return walker;
         }

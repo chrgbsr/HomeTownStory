@@ -53,6 +53,7 @@ namespace HomeTownStory.Core
 
             SaveManager.Load();
             AudioManager.EnsureInstance();
+            HindiVoiceManager.EnsureInstance();
             GraphicsQualityManager.Apply((GraphicsTier)Mathf.Clamp(SaveManager.Data.graphicsQuality, 0, 2), false);
 
             _loader = gameObject.AddComponent<TownPackLoader>();
@@ -145,6 +146,8 @@ namespace HomeTownStory.Core
             SpecialVehicleController.SpawnSpecial(VehicleKind.Plane, new Vector3(165f, 0f, -100f), 180f, _vehiclesRoot);
             VehicleSpawnerAndVisuals.SpawnVehicle(new TownVehicleSpawnSpec { spawnId = "supercar_1", kind = VehicleKind.Supercar, position = new Vector3(18f, 0f, -8f), rotationY = 90f }, _vehiclesRoot);
             VehicleSpawnerAndVisuals.SpawnVehicle(new TownVehicleSpawnSpec { spawnId = "superbike_1", kind = VehicleKind.Superbike, position = new Vector3(-18f, 0f, -8f), rotationY = 0f }, _vehiclesRoot);
+            // Parked Police Station SUV with flashing lightbar (stealable!)
+            PoliceVehicleController.SpawnPoliceSUV(new Vector3(-28f, 0f, 12f), 90f, _vehiclesRoot);
 
             // Spawn player
             if (_player == null)

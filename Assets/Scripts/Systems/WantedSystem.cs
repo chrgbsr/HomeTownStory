@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using HomeTownStory.Character;
+using HomeTownStory.Core;
+using HomeTownStory.Vehicles;
 using HomeTownStory.World;
 using UnityEngine;
 
@@ -7,7 +9,7 @@ namespace HomeTownStory.Systems
 {
     /// <summary>
     /// 5-Star Police Wanted System. Heat escalates when punching/shooting/crashing;
-    /// police officers spawn nearby and chase until player escapes or clears stars.
+    /// police officers AND patrol SUVs with flashing sirens chase until player escapes or clears stars.
     /// </summary>
     public class WantedSystem : MonoBehaviour
     {
@@ -19,6 +21,7 @@ namespace HomeTownStory.Systems
         private PlayerController _player;
         private Transform _policeRoot;
         private readonly List<NPCWalker> _activePolice = new List<NPCWalker>();
+        private readonly List<GameObject> _activePatrolSUVs = new List<GameObject>();
 
         public void Initialize(PlayerController player)
         {
@@ -43,10 +46,17 @@ namespace HomeTownStory.Systems
             foreach (var p in _activePolice)
                 if (p != null) Destroy(p.gameObject);
             _activePolice.Clear();
+            foreach (var s in _activePatrolSUVs)
+                if (s != null) Destroy(s);
+            _activePatrolSUVs.Clear();
+            AudioManager.Instance?.UpdateSiren(false);
         }
 
         private void Update()
         {
+            bool hasWanted = Stars > 0;
+            AudioManager.Instance?.UpdateSiren(hasWanted);
+
             if (_heat <= 0f) return;
             _cooldownTimer -= Time.deltaTime;
             if (_cooldownTimer <= 0f)
@@ -60,14 +70,25 @@ namespace HomeTownStory.Systems
         {
             if (_player == null) return;
             _activePolice.RemoveAll(p => p == null);
+            _activePatrolSUVs.RemoveAll(s => s == null);
             int target = Stars;
             while (_activePolice.Count < target && _activePolice.Count < 5)
             {
                 Vector2 off = Random.insideUnitCircle.normalized * Random.Range(18f, 28f);
                 Vector3 pos = _player.transform.position + new Vector3(off.x, 0.2f, off.y);
                 var cop = NPCSpawner.SpawnOne(_policeRoot, pos, new List<Vector3> { _player.transform.position }, _player, true, false, false, _activePolice.Count);
-                cop.SayHindi("Ruk ja! Haath upar!", 2.4f);
+                cop.SayHindi("रुक जाओ! हाथ ऊपर करो!", 2.4f);
                 _activePolice.Add(cop);
+            }
+
+            // Spawn active Police Patrol SUVs starting at 2+ stars!
+            int targetSUVs = Stars >= 4 ? 2 : (Stars >= 2 ? 1 : 0);
+            while (_activePatrolSUVs.Count < targetSUVs)
+            {
+                Vector2 off = Random.insideUnitCircle.normalized * Random.Range(28f, 44f);
+                Vector3 pos = _player.transform.position + new Vector3(off.x, 0f, off.y);
+                var suv = PoliceVehicleController.SpawnPoliceSUV(pos, 0f, _policeRoot, _player, true);
+                _activePatrolSUVs.Add(suv);
             }
         }
     }

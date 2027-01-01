@@ -38,6 +38,8 @@ namespace HomeTownStory.Systems
                 if (!OwnedWeapons.Contains(w)) OwnedWeapons.Add(w);
                 Ammo[w] = 120;
             }
+            if (CurrentWeapon == WeaponKind.Fist) CurrentWeapon = WeaponKind.Pistol;
+            _player?.CharacterVisual?.EquipWeaponVisual((int)CurrentWeapon);
             AudioManager.Instance?.PlayIntroChime();
         }
 
@@ -48,6 +50,7 @@ namespace HomeTownStory.Systems
             if (!OwnedWeapons.Contains(kind)) OwnedWeapons.Add(kind);
             Ammo[kind] = (Ammo.ContainsKey(kind) ? Ammo[kind] : 0) + ammoPack;
             CurrentWeapon = kind;
+            _player?.CharacterVisual?.EquipWeaponVisual((int)CurrentWeapon);
             SaveManager.Save();
             AudioManager.Instance?.PlayClick();
         }
@@ -57,6 +60,7 @@ namespace HomeTownStory.Systems
             if (OwnedWeapons.Count == 0) return;
             int idx = OwnedWeapons.IndexOf(CurrentWeapon);
             CurrentWeapon = OwnedWeapons[(idx + 1) % OwnedWeapons.Count];
+            _player?.CharacterVisual?.EquipWeaponVisual((int)CurrentWeapon);
             AudioManager.Instance?.PlayClick();
         }
 
@@ -88,7 +92,7 @@ namespace HomeTownStory.Systems
                 // Swing arm animation
                 if (_player.CharacterVisual?.RightArmPivot != null)
                     _player.CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-95f, 0f, 0f);
-                AudioManager.Instance?.PlayLand();
+                AudioManager.Instance?.PlayPunch();
 
                 Collider[] hits = Physics.OverlapSphere(origin + forward * 1.6f, 1.85f);
                 foreach (var h in hits)
@@ -128,8 +132,12 @@ namespace HomeTownStory.Systems
             float range = CurrentWeapon == WeaponKind.Shotgun ? 18f : 42f;
             float dmg = CurrentWeapon == WeaponKind.Shotgun ? 55f : (CurrentWeapon == WeaponKind.SMG ? 22f : 32f);
             _cooldown = CurrentWeapon == WeaponKind.SMG ? 0.14f : 0.35f;
-            AudioManager.Instance?.PlayCrash(0.45f);
-            SpawnComicBurst(origin + forward * 1.2f, Palette.SunWarm, 3);
+            if (CurrentWeapon == WeaponKind.Shotgun) AudioManager.Instance?.PlayShotgun();
+            else if (CurrentWeapon == WeaponKind.SMG) AudioManager.Instance?.PlaySMG();
+            else AudioManager.Instance?.PlayPistol();
+
+            _player.CharacterVisual?.TriggerMuzzleFlash();
+            SpawnComicBurst(_player.CharacterVisual?.MuzzlePoint != null ? _player.CharacterVisual.MuzzlePoint.position : origin + forward * 1.2f, Palette.SunWarm, 3);
 
             if (Physics.Raycast(origin, forward, out RaycastHit hit, range))
             {
@@ -154,7 +162,7 @@ namespace HomeTownStory.Systems
 
         private void SpawnExplosion(Vector3 pos, float radius, float dmg)
         {
-            AudioManager.Instance?.PlayCrash(1f);
+            AudioManager.Instance?.PlayExplosion();
             SpawnComicBurst(pos, Palette.AccentMarigold, 14);
             Collider[] hits = Physics.OverlapSphere(pos, radius);
             foreach (var h in hits)

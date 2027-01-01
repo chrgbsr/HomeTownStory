@@ -27,6 +27,7 @@ namespace HomeTownStory.World
         private float _waitTimer;
         private float _phase;
         private float _stunTimer;
+        private float _soundCooldown;
 
         private void Awake()
         {
@@ -53,6 +54,16 @@ namespace HomeTownStory.World
             _rb.velocity = vel;
 #endif
             AudioManager.Instance?.PlayCrash(0.22f);
+            PlayAnimalSound();
+        }
+
+        private void PlayAnimalSound()
+        {
+            if (_soundCooldown > 0f) return;
+            _soundCooldown = Random.Range(5f, 10f);
+            if (kind == AnimalKind.Cow) AudioManager.Instance?.PlayCowMoo();
+            else if (kind == AnimalKind.Dog) AudioManager.Instance?.PlayDogBark();
+            else AudioManager.Instance?.PlayGoatBleat();
         }
 
         private void OnCollisionEnter(Collision collision)
@@ -67,9 +78,18 @@ namespace HomeTownStory.World
 
         private void Update()
         {
+            if (_soundCooldown > 0f) _soundCooldown -= Time.deltaTime;
             _phase += Time.deltaTime * 6f;
             if (tailPivot != null)
                 tailPivot.localRotation = Quaternion.Euler(0f, Mathf.Sin(_phase * (kind == AnimalKind.Dog ? 2.4f : 0.7f)) * 22f, 0f);
+
+            // Ambient animal vocalizations when player is nearby
+            if (friendlyTarget != null && _soundCooldown <= 0f)
+            {
+                float distToPlayer = Vector3.Distance(transform.position, friendlyTarget.transform.position);
+                if (distToPlayer < 18f && Random.value < 0.004f)
+                    PlayAnimalSound();
+            }
 
             if (_stunTimer > 0f) { _stunTimer -= Time.deltaTime; return; }
 

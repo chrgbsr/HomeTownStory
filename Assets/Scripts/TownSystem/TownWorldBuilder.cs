@@ -60,9 +60,10 @@ namespace HomeTownStory.TownSystem
             BuildWaterBodies(pack.waterBodies, extraWater);
             BuildClearedBuildings(pack.buildings, AllRenderedRoads);
             BuildOsmRealFootprints(pack.townId, AllRenderedRoads);
+            BuildDenseStreetBlocks(AllRenderedRoads);
             BuildAirSeaHubs();
             BuildVillageMarkers(places);
-            BuildDistantHills(WorldRadiusMeters);
+            BuildElevationTerrain(pack.townId, WorldRadiusMeters);
             BuildTreesCleared(pack.trees, AllRenderedRoads, AllPlacedBuildings);
 
             return _worldRoot;
@@ -797,16 +798,228 @@ namespace HomeTownStory.TownSystem
                     Destroy(r.GetComponent<Collider>());
                 }
 
-                var labelGo = new GameObject("Label");
-                labelGo.transform.SetParent(vRoot, false);
-                labelGo.transform.localPosition = new Vector3(0f, 12f, 0f);
-                var tm = labelGo.AddComponent<TextMesh>();
-                tm.text = p.name;
-                tm.fontSize = 44;
-                tm.characterSize = 0.55f;
-                tm.anchor = TextAnchor.MiddleCenter;
-                tm.color = Palette.AccentMarigold;
+                BillboardLabel.Attach(vRoot, p.name, 12f, Palette.AccentMarigold, 260f);
             }
+        }
+
+        [Serializable] class ElevationGridJson { public float radiusMeters; public int gridSize; public float baseElevationMeters; public List<float> heights; }
+
+        private void BuildDenseStreetBlocks(List<TownRoadSegment> roads)
+        {
+            if (roads == null || roads.Count == 0) return;
+            var root = new GameObject("DenseStreetBlocks").transform;
+            root.SetParent(_worldRoot, false);
+
+            Material roofMat = GetSolidMat("roof", Palette.RoofSlate, 0.14f);
+            Material doorMat = GetSolidMat("door", Palette.DoorWood, 0.2f);
+            Material winMat = GetSolidMat("window", Palette.WindowGlass, 0.72f);
+            Material tankMat = GetSolidMat("tank", Palette.TireDark, 0.35f);
+            Material awningGold = GetSolidMat("awnGold", Palette.AccentMarigold, 0.15f);
+            Material awningRed = GetSolidMat("awnRed", Palette.CarRed, 0.15f);
+
+            int placed = 0;
+            const int maxStreetBuildings = 105;
+            var rng = new System.Random(231990);
+
+            foreach (var r in roads)
+            {
+                if (placed >= maxStreetBuildings) break;
+                if (r.pointsXZ == null || r.pointsXZ.Count < 2) continue;
+
+                for (int i = 0; i < r.pointsXZ.Count - 1 && placed < maxStreetBuildings; i++)
+                {
+                    Vector2 a = r.pointsXZ[i];
+                    Vector2 b = r.pointsXZ[i + 1];
+                    Vector2 diff = b - a;
+                    float len = diff.magnitude;
+                    if (len < 16f) continue;
+
+                    Vector2 mid = (a + b) * 0.5f;
+                    if (mid.magnitude > 460f) continue;
+
+                    Vector2 dir = diff / len;
+                    Vector2 right = new Vector2(dir.y, -dir.x);
+                    float angleY = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+
+                    int slots = Mathf.Clamp(Mathf.FloorToInt(len / 20f), 1, 5);
+                    for (int s = 0; s < slots && placed < maxStreetBuildings; s++)
+                    {
+                        float t = (s + 0.5f) / slots;
+                        Vector2 onRoad = Vector2.Lerp(a, b, t);
+
+                        for (int side = -1; side <= 1 && placed < maxStreetBuildings; side += 2)
+                        {
+                            float bw = 9f + (float)rng.NextDouble() * 6f;
+                            float bd = 8f + (float)rng.NextDouble() * 5f;
+                            int floors = rng.Next(1, 4); // 1–3 story Rajasthani haveli/shop-house feel
+                            float bh = floors * 3.8f + 0.4f;
+                            float offsetDist = r.width * 0.5f + bw * 0.5f + 4.8f;
+                            Vector2 center = onRoad + right * (side * offsetDist);
+                            Vector2 sz = new Vector2(bw, bd);
+
+                            if (OverlapsAnyRoad(center, sz, roads, 2.1f) || OverlapsExistingBuilding(center, sz))
+                                continue;
+
+                            int cIdx = rng.Next(0, 8);
+                            var spec = new TownBuildingSpec
+                            {
+                                id = $"sb_{placed}", displayName = "", category = BuildingCategory.House,
+                                centerXZ = center, sizeXZ = sz, height = bh,
+                                rotationY = angleY, colorIndex = cIdx, isEnterable = false, isProtected = false
+                            };
+                            AllPlacedBuildings.Add(spec);
+
+                            Color wc = Palette.GetBuildingWallColor(cIdx);
+                            Material wallMat = GetTexturedMat($"sbWall_{cIdx}", wc, ProceduralVisuals.GetWallTexture(wc, cIdx), new Vector2(2f, floors), 0.12f);
+
+                            var bRoot = new GameObject($"StreetBld_{placed}").transform;
+                            bRoot.SetParent(root, false);
+                            bRoot.position = new Vector3(center.x, 0f, center.y);
+                            bRoot.rotation = Quaternion.Euler(0f, angleY, 0f);
+
+                            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            body.transform.SetParent(bRoot, false);
+                            body.transform.localPosition = new Vector3(0f, bh * 0.5f, 0f);
+                            body.transform.localScale = new Vector3(bw, bh, bd);
+                            body.GetComponent<Renderer>().sharedMaterial = wallMat;
+                            body.isStatic = true;
+
+                            // Parapet roof
+                            MakeChildBlock(bRoot, "RoofRim", new Vector3(0f, bh + 0.22f, 0f), new Vector3(bw + 0.45f, 0.44f, bd + 0.45f), roofMat, false);
+
+                            // Road-facing side faces inward toward road (-side along local X)
+                            float faceX = -side * (bw * 0.5f + 0.08f);
+                            // Shop shutter / doorway
+                            MakeChildBlock(bRoot, "Door", new Vector3(faceX, 1.3f, 0f), new Vector3(0.14f, 2.5f, 2.2f), doorMat, false);
+                            if (placed % 2 == 0)
+                            {
+                                MakeChildBlock(bRoot, "Awning", new Vector3(faceX - side * 0.72f, 2.8f, 0f), new Vector3(1.5f, 0.14f, bd * 0.68f), (placed % 4 == 0) ? awningGold : awningRed, false);
+                            }
+
+                            // Upper floor balcony / jharokha + windows
+                            if (floors >= 2)
+                            {
+                                MakeChildBlock(bRoot, "Balcony", new Vector3(faceX - side * 0.45f, 4.1f, 0f), new Vector3(0.9f, 0.35f, bd * 0.65f), roofMat, false);
+                                MakeChildBlock(bRoot, "WinTop", new Vector3(faceX, 5.4f, 0f), new Vector3(0.12f, 1.2f, 1.8f), winMat, false);
+                            }
+                            if (placed % 3 == 0)
+                            {
+                                var tank = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                                tank.transform.SetParent(bRoot, false);
+                                tank.transform.localPosition = new Vector3(0f, bh + 0.85f, bd * 0.2f);
+                                tank.transform.localScale = new Vector3(0.9f, 0.5f, 0.9f);
+                                tank.GetComponent<Renderer>().sharedMaterial = tankMat;
+                                Destroy(tank.GetComponent<Collider>());
+                            }
+
+                            placed++;
+                        }
+                    }
+                }
+            }
+        }
+
+        private void BuildElevationTerrain(string townId, float radiusMeters)
+        {
+            var ta = Resources.Load<TextAsset>($"TownData/{townId}_elevation");
+            if (ta == null || string.IsNullOrWhiteSpace(ta.text))
+            {
+                BuildDistantHills(radiusMeters);
+                return;
+            }
+
+            try
+            {
+                var eg = JsonUtility.FromJson<ElevationGridJson>(ta.text);
+                if (eg == null || eg.gridSize < 2 || eg.heights == null || eg.heights.Count < eg.gridSize * eg.gridSize)
+                {
+                    BuildDistantHills(radiusMeters);
+                    return;
+                }
+
+                // Sample real SRTM 90m grid into a crisp lightweight 44x44 mesh (~3,872 tris)
+                int res = 44;
+                float size = radiusMeters * 2f;
+                float half = radiusMeters;
+                float centerElev = SampleBilinear(eg, 0.5f, 0.5f);
+
+                var verts = new Vector3[(res + 1) * (res + 1)];
+                var uvs = new Vector2[verts.Length];
+                var tris = new int[res * res * 6];
+
+                for (int z = 0; z <= res; z++)
+                {
+                    float vz = (float)z / res;
+                    float wz = Mathf.Lerp(-half, half, vz);
+                    for (int x = 0; x <= res; x++)
+                    {
+                        float vx = (float)x / res;
+                        float wx = Mathf.Lerp(-half, half, vx);
+                        float dist = Mathf.Sqrt(wx * wx + wz * wz);
+
+                        // Keep central town basin flat so roads/buildings stay completely flush!
+                        float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(420f, 1900f, dist));
+                        float realH = SampleBilinear(eg, vx, vz) - centerElev;
+                        // Keep outer Aravalli hills rising naturally above the basin
+                        float hillH = Mathf.Max(0f, realH + 28f * blend) * blend * 0.92f;
+                        float y = blend <= 0.001f ? -0.14f : Mathf.Lerp(-0.14f, hillH, blend);
+
+                        int idx = z * (res + 1) + x;
+                        verts[idx] = new Vector3(wx, y, wz);
+                        uvs[idx] = new Vector2(vx * 18f, vz * 18f);
+                    }
+                }
+
+                int ti = 0;
+                for (int z = 0; z < res; z++)
+                {
+                    for (int x = 0; x < res; x++)
+                    {
+                        int i0 = z * (res + 1) + x;
+                        int i1 = i0 + 1;
+                        int i2 = i0 + (res + 1);
+                        int i3 = i2 + 1;
+                        tris[ti++] = i0; tris[ti++] = i2; tris[ti++] = i1;
+                        tris[ti++] = i1; tris[ti++] = i2; tris[ti++] = i3;
+                    }
+                }
+
+                var mesh = new Mesh { name = "KushalgarhSRTM_Terrain" };
+                mesh.vertices = verts;
+                mesh.uv = uvs;
+                mesh.triangles = tris;
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+
+                var go = new GameObject("RealSRTM_Terrain");
+                go.transform.SetParent(_worldRoot, false);
+                var mf = go.AddComponent<MeshFilter>();
+                mf.sharedMesh = mesh;
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = GetTexturedMat("srtmHill", Palette.Hex("#8B846B"), ProceduralVisuals.GetGroundTexture(), new Vector2(24f, 24f), 0.04f);
+                go.isStatic = true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[TownWorldBuilder] SRTM elevation fallback: {ex.Message}");
+                BuildDistantHills(radiusMeters);
+            }
+        }
+
+        private static float SampleBilinear(ElevationGridJson eg, float u, float v)
+        {
+            int n = eg.gridSize;
+            float gx = Mathf.Clamp01(u) * (n - 1);
+            float gz = Mathf.Clamp01(v) * (n - 1);
+            int x0 = Mathf.FloorToInt(gx), z0 = Mathf.FloorToInt(gz);
+            int x1 = Mathf.Min(x0 + 1, n - 1), z1 = Mathf.Min(z0 + 1, n - 1);
+            float fx = gx - x0, fz = gz - z0;
+
+            float h00 = eg.heights[z0 * n + x0];
+            float h10 = eg.heights[z0 * n + x1];
+            float h01 = eg.heights[z1 * n + x0];
+            float h11 = eg.heights[z1 * n + x1];
+            return Mathf.Lerp(Mathf.Lerp(h00, h10, fx), Mathf.Lerp(h01, h11, fx), fz);
         }
 
         private void BuildDistantHills(float radiusMeters)
