@@ -202,6 +202,11 @@ namespace HomeTownStory.Core
                 }
             }
             NPCSpawner.SpawnTownNPCs(_lifeRoot, publicSpots, _player, 24);
+            // Spawn 4 live voiced street vendors right behind their colorful carts!
+            SpawnVendor("panipuri", new Vector3(14f, 0.1f, -19.6f), publicSpots, 901);
+            SpawnVendor("sabzi",    new Vector3(36f, 0.1f,   8.4f), publicSpots, 902);
+            SpawnVendor("fal",      new Vector3(-16f, 0.1f, 10.4f), publicSpots, 903);
+            SpawnVendor("samosa",   new Vector3(24f, 0.1f, -11.6f), publicSpots, 904);
             TrafficManager.SpawnTraffic(_lifeRoot, _player);
             AnimalSpawner.SpawnAnimals(_lifeRoot, publicSpots, _player);
 
@@ -232,6 +237,13 @@ namespace HomeTownStory.Core
             else _hud.UpdateTownData(pack, _worldBuilder.AllRenderedRoads, _worldBuilder.AllPlacedBuildings);
 
             SetGameplayActive(true);
+        }
+
+        private void SpawnVendor(string kind, Vector3 pos, System.Collections.Generic.List<Vector3> wp, int seed)
+        {
+            var v = NPCSpawner.SpawnOne(_lifeRoot, pos, wp, _player, false, false, false, seed);
+            v.vendorKind = kind;
+            v.name = $"Vendor_{kind}";
         }
 
         private void OpenCustomizationInGame()

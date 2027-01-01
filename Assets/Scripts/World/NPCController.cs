@@ -23,6 +23,7 @@ namespace HomeTownStory.World
         public bool isFemale;
         public bool isZombie;
         public bool isBoss;
+        public string vendorKind = ""; // "panipuri", "sabzi", "fal", "samosa"
         public VoxelCharacterBuilder visual;
         public List<Vector3> waypoints;
         public PlayerController playerRef;
@@ -39,20 +40,48 @@ namespace HomeTownStory.World
         private static readonly string[] FriendlyHindiMale =
         {
             "अरे भाई, चाय में अदरक कम है आज!",
-            "मेरी चप्पल किसने पहनी बे?",
+            "मेरी चप्पल किसने पहनी बे चपड़गंजू?",
             "तेरी गाड़ी का हॉर्न मेरी भैंस से भी तेज़ है!",
-            "तू पक्का गेम खेल के आया है ना?",
+            "ओए बकचोदीनाथ, आज कौनसा कांड करके आया है?",
             "श्रीनाथ कंप्यूटर्स पे आज वाई-फाई फ़ास्ट चल रहा है!",
-            "अरे रुक जा, पहले मेरी सेल्फी तो ले ले!",
+            "अरे रुक जा ढेंचूमल, पहले मेरी सेल्फी तो ले ले!",
             "बाज़ार में आज भीड़ है, समोसा बचा लेना!",
-            "कुशलगढ़ का हीरो लग रहा है तू, बिना स्टंट के!",
+            "अरे झक्कासूर, हीरो लग रहा है तू बिना स्टंट के!",
             "भाई तेरे बाल ऐसे क्यों हैं जैसे बकरी चबा गई हो?",
-            "अरे ओए! ज़िंदगी में कुछ और काम नहीं है क्या?",
+            "ओए लफंगीलाल, ज़िंदगी में कुछ काम भी करता है क्या?",
             "पहाड़ पे किसने आग लगा दी बे? चाय बना रहे हैं क्या?",
-            "वाई-फाई भी गायब है और तेरा दिमाग भी!",
+            "वाई-फाई भी गायब है और तेरा दिमाग भी घोंचूमल!",
             "ये घोड़ा है या बिना ब्रेक की स्कॉर्पियो बे?!",
-            "अरे भाई रील बनाने आया हूँ, तू फ़्रेम से हट!",
-            "रूने मिल जाए तो अपुन भी प्रो गेमर बन जाएगा!"
+            "अरे भाई रील बनाने आया हूँ, तू फ़्रेम से हट कचरासेठ!",
+            "सुना है नल्लेनाथ ने आज फिर पेट्रोल उधार माँगा!"
+        };
+        private static readonly string[] PanipuriLines =
+        {
+            "ओए पानीपुरी खा ले बकचोदर, तीखा इतना कि दिमाग खुल जाए!",
+            "आजा भाई गोलगप्पे! सूखा भी है, मीठा भी है, और तेरे लिए एक्स्ट्रा बकचोदी भी!",
+            "अरे चपड़गंजू, दस की छह! तेरे बाद में पकोड़ेश्वर खड़ा है!",
+            "चटनी ऐसी बनायी है कि सास भी तारीफ़ कर दे!"
+        };
+        private static readonly string[] SabziLines =
+        {
+            "ताज़ा सब्ज़ी ले लो! आलू ले लो, कांदा ले लो, दिमाग भी थोड़ा सस्ता कर दूँ!",
+            "अरे ढेंचूमल, भिंडी ताज़ी है या तेरी किस्मत जैसी सूखी?",
+            "धनिया फ्री नहीं मिलेगा बे, आज भाव आसमान पे है!",
+            "सब्ज़ी ऐसी कि घरवाली खुश और बकैतीलाल चुप!"
+        };
+        private static readonly string[] FalLines =
+        {
+            "ताज़े फल ले लो रे! सेब, केला, आम — खा के बन जा झक्कासूर!",
+            "अरे ओए लफंगीलाल, अंगूर मत चख, पैसे निकाल!",
+            "तरबूज़ लाल है या तेरा मुँह, आज चेक कर ले!",
+            "फल खाओ भाई, वरना डॉक्टर बिल में घर बिकवा देगा!"
+        };
+        private static readonly string[] SamosaLines =
+        {
+            "गरमा-गरम समोसा ले लो समोसानंद! चटनी के साथ फुल तबाही!",
+            "अरे गप्पूप्रसाद, एक प्लेट समोसा खा और ज्ञान देना बंद कर!",
+            "कचौड़ी-समोसा ताज़ा है, वरना कढ़ाई से निकाल के मारूँगा!",
+            "शाम की चाय और समोसा — असली टपरीलाल वाली फ़ील!"
         };
         private static readonly string[] FriendlyHindiFemale =
         {
@@ -227,14 +256,38 @@ namespace HomeTownStory.World
                 return;
             }
 
+            // Voiced Street Vendors stand behind their stalls, wave & call hilarious Hindi lines!
+            if (!string.IsNullOrEmpty(vendorKind) && !isPolice && !isZombie && !isBoss)
+            {
+                if (playerRef != null)
+                {
+                    Vector3 toP = playerRef.transform.position - transform.position; toP.y = 0f;
+                    float dp = toP.magnitude;
+                    if (dp < 16f && dp > 0.2f)
+                    {
+                        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(toP / dp), Time.deltaTime * 5f);
+                        if (_voiceCooldown <= 0f && Random.value < 0.018f)
+                        {
+                            string[] pool = vendorKind == "panipuri" ? PanipuriLines
+                                          : vendorKind == "sabzi"    ? SabziLines
+                                          : vendorKind == "fal"      ? FalLines
+                                          :                            SamosaLines;
+                            SayHindi(pool[Random.Range(0, pool.Length)], 6.5f);
+                        }
+                    }
+                }
+                AnimateVendorWave();
+                return;
+            }
+
             // Friendly nearby spoken Hindi greeting
             if (playerRef != null && _voiceCooldown <= 0f && !isPolice && !isZombie && !isBoss)
             {
                 float dp = Vector3.Distance(transform.position, playerRef.transform.position);
-                if (dp < 6.0f && Random.value < 0.008f)
+                if (dp < 7.5f && Random.value < 0.012f)
                 {
                     var greetLines = isFemale ? FriendlyHindiFemale : FriendlyHindiMale;
-                    SayHindi(greetLines[Random.Range(0, greetLines.Length)], 7f);
+                    SayHindi(greetLines[Random.Range(0, greetLines.Length)], 6.5f);
                 }
             }
 
@@ -328,21 +381,67 @@ namespace HomeTownStory.World
         private void AnimateWalk()
         {
             if (visual == null) return;
-            _phase += Time.deltaTime * 7.8f;
-            float s = Mathf.Sin(_phase) * 30f;
-            if (visual.LeftLegPivot != null) visual.LeftLegPivot.localRotation = Quaternion.Euler(s, 0f, 0f);
-            if (visual.RightLegPivot != null) visual.RightLegPivot.localRotation = Quaternion.Euler(-s, 0f, 0f);
-            if (visual.LeftArmPivot != null) visual.LeftArmPivot.localRotation = Quaternion.Euler(-s * 0.7f, 0f, 4f);
-            if (visual.RightArmPivot != null && !isPolice) visual.RightArmPivot.localRotation = Quaternion.Euler(s * 0.7f, 0f, -4f);
+            float spdMul = Mathf.Clamp(walkSpeed / 2.6f, 0.75f, 1.55f);
+            _phase += Time.deltaTime * 7.2f * spdMul;
+            float sin = Mathf.Sin(_phase);
+            float legAng = sin * 34f;
+            float dt = Time.deltaTime * 11f;
+
+            if (visual.TorsoPivot != null)
+            {
+                visual.TorsoPivot.localPosition = Vector3.Lerp(visual.TorsoPivot.localPosition, new Vector3(0f, 0.76f + Mathf.Abs(sin) * 0.045f, 0f), dt);
+                visual.TorsoPivot.localRotation = Quaternion.Slerp(visual.TorsoPivot.localRotation, Quaternion.Euler(7f * spdMul, -sin * 9f, sin * 3.2f), dt);
+            }
+            if (visual.HeadPivot != null)
+                visual.HeadPivot.localRotation = Quaternion.Slerp(visual.HeadPivot.localRotation, Quaternion.Euler(-4f, sin * 6f, -sin * 2f), dt);
+            if (visual.LeftLegPivot != null)
+                visual.LeftLegPivot.localRotation = Quaternion.Slerp(visual.LeftLegPivot.localRotation, Quaternion.Euler(legAng, 0f, 0f), dt);
+            if (visual.RightLegPivot != null)
+                visual.RightLegPivot.localRotation = Quaternion.Slerp(visual.RightLegPivot.localRotation, Quaternion.Euler(-legAng, 0f, 0f), dt);
+            if (visual.LeftArmPivot != null)
+                visual.LeftArmPivot.localRotation = Quaternion.Slerp(visual.LeftArmPivot.localRotation, Quaternion.Euler(-legAng * 0.78f, 0f, 5f), dt);
+            if (visual.RightArmPivot != null)
+            {
+                Quaternion targetR = isPolice ? Quaternion.Euler(-76f, 0f, -4f) : Quaternion.Euler(legAng * 0.78f, 0f, -5f);
+                visual.RightArmPivot.localRotation = Quaternion.Slerp(visual.RightArmPivot.localRotation, targetR, dt);
+            }
+        }
+
+        private void AnimateVendorWave()
+        {
+            if (visual == null) return;
+            float t = Time.time * 4.2f + _phase;
+            float dt = Time.deltaTime * 8f;
+            if (visual.TorsoPivot != null)
+            {
+                visual.TorsoPivot.localPosition = Vector3.Lerp(visual.TorsoPivot.localPosition, new Vector3(0f, 0.76f + Mathf.Sin(t * 0.5f) * 0.015f, 0f), dt);
+                visual.TorsoPivot.localRotation = Quaternion.Slerp(visual.TorsoPivot.localRotation, Quaternion.Euler(0f, Mathf.Sin(t * 0.35f) * 8f, 0f), dt);
+            }
+            if (visual.RightArmPivot != null)
+                visual.RightArmPivot.localRotation = Quaternion.Slerp(visual.RightArmPivot.localRotation, Quaternion.Euler(-135f + Mathf.Sin(t) * 24f, 0f, -18f), dt);
+            if (visual.LeftArmPivot != null)
+                visual.LeftArmPivot.localRotation = Quaternion.Slerp(visual.LeftArmPivot.localRotation, Quaternion.Euler(-22f, 0f, 10f), dt);
+            if (visual.LeftLegPivot != null) visual.LeftLegPivot.localRotation = Quaternion.Slerp(visual.LeftLegPivot.localRotation, Quaternion.identity, dt);
+            if (visual.RightLegPivot != null) visual.RightLegPivot.localRotation = Quaternion.Slerp(visual.RightLegPivot.localRotation, Quaternion.identity, dt);
+            if (visual.HeadPivot != null) visual.HeadPivot.localRotation = Quaternion.Slerp(visual.HeadPivot.localRotation, Quaternion.Euler(Mathf.Sin(t * 0.5f) * 6f, Mathf.Sin(t * 0.4f) * 14f, 0f), dt);
         }
 
         private void AnimateIdle()
         {
             if (visual == null) return;
-            if (visual.LeftLegPivot != null) visual.LeftLegPivot.localRotation = Quaternion.Lerp(visual.LeftLegPivot.localRotation, Quaternion.identity, Time.deltaTime * 8f);
-            if (visual.RightLegPivot != null) visual.RightLegPivot.localRotation = Quaternion.Lerp(visual.RightLegPivot.localRotation, Quaternion.identity, Time.deltaTime * 8f);
+            float dt = Time.deltaTime * 9f;
+            float breathe = Mathf.Sin(Time.time * 2.1f + _phase) * 0.016f;
+            if (visual.TorsoPivot != null)
+            {
+                visual.TorsoPivot.localPosition = Vector3.Lerp(visual.TorsoPivot.localPosition, new Vector3(0f, 0.76f + breathe, 0f), dt);
+                visual.TorsoPivot.localRotation = Quaternion.Slerp(visual.TorsoPivot.localRotation, Quaternion.identity, dt);
+            }
+            if (visual.LeftLegPivot != null) visual.LeftLegPivot.localRotation = Quaternion.Slerp(visual.LeftLegPivot.localRotation, Quaternion.identity, dt);
+            if (visual.RightLegPivot != null) visual.RightLegPivot.localRotation = Quaternion.Slerp(visual.RightLegPivot.localRotation, Quaternion.identity, dt);
+            if (visual.LeftArmPivot != null) visual.LeftArmPivot.localRotation = Quaternion.Slerp(visual.LeftArmPivot.localRotation, Quaternion.Euler(0f, 0f, 4f), dt);
+            if (visual.RightArmPivot != null && !isPolice) visual.RightArmPivot.localRotation = Quaternion.Slerp(visual.RightArmPivot.localRotation, Quaternion.Euler(0f, 0f, -4f), dt);
             if (visual.HeadPivot != null)
-                visual.HeadPivot.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 1.1f + _phase) * 18f, 0f);
+                visual.HeadPivot.localRotation = Quaternion.Slerp(visual.HeadPivot.localRotation, Quaternion.Euler(0f, Mathf.Sin(Time.time * 1.1f + _phase) * 16f, 0f), dt * 0.6f);
         }
 
         public void SetPoliceTier(int tier)

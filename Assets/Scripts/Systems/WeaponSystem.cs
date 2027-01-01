@@ -313,24 +313,44 @@ namespace HomeTownStory.Systems
 
             var cam = Camera.main;
             Vector3 origin = _player.transform.position + Vector3.up * 1.28f;
-            Vector3 muzzle = (_player.CharacterVisual?.MuzzlePoint != null) ? _player.CharacterVisual.MuzzlePoint.position : (origin + _player.transform.forward * 1.0f);
-            Vector3 forward = cam != null ? cam.transform.forward : _player.transform.forward;
-            forward.y = Mathf.Clamp(forward.y, -0.35f, 0.35f);
+            Vector3 muzzle = (_player.CharacterVisual?.MuzzlePoint != null) ? _player.CharacterVisual.MuzzlePoint.position : (origin + _player.transform.forward * 1.15f);
+
+            // True center-screen crosshair aim ray (ignores player self-colliders!)
+            Vector3 aimPoint = origin + _player.transform.forward * 55f;
+            if (cam != null)
+            {
+                Ray centerRay = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+                aimPoint = centerRay.origin + centerRay.direction * 75f;
+                var hits = Physics.RaycastAll(centerRay, 140f);
+                float best = float.MaxValue;
+                foreach (var h in hits)
+                {
+                    if (h.collider.transform.IsChildOf(_player.transform)) continue;
+                    if (h.distance < best && h.distance > 1.8f)
+                    {
+                        best = h.distance;
+                        aimPoint = h.point;
+                    }
+                }
+            }
+
+            Vector3 forward = (aimPoint - muzzle);
+            if (forward.sqrMagnitude < 0.01f) forward = _player.transform.forward;
             forward.Normalize();
 
-            // Face player smoothly toward aim line on shot
+            // Face player cleanly toward crosshair aim point
             Vector3 flatFwd = new Vector3(forward.x, 0f, forward.z);
             if (flatFwd.sqrMagnitude > 0.01f) _player.transform.rotation = Quaternion.LookRotation(flatFwd);
 
             switch (CurrentWeapon)
             {
-                case WeaponKind.Fist: UseFistMelee(origin, forward); break;
-                case WeaponKind.Pistol: UsePistol(origin, muzzle, forward); break;
-                case WeaponKind.SMG: UseSMG(origin, muzzle, forward); break;
-                case WeaponKind.Shotgun: UseShotgun(origin, muzzle, forward); break;
+                case WeaponKind.Fist: UseFistMelee(origin, flatFwd.sqrMagnitude > 0.01f ? flatFwd.normalized : _player.transform.forward); break;
+                case WeaponKind.Pistol: UsePistol(muzzle, muzzle, forward); break;
+                case WeaponKind.SMG: UseSMG(muzzle, muzzle, forward); break;
+                case WeaponKind.Shotgun: UseShotgun(muzzle, muzzle, forward); break;
                 case WeaponKind.Launcher: UseRocketLauncher(muzzle, forward); break;
                 case WeaponKind.Grenade: UseGrenade(muzzle, forward); break;
-                case WeaponKind.Sniper: UseSniper(origin, muzzle, forward); break;
+                case WeaponKind.Sniper: UseSniper(muzzle, muzzle, forward); break;
                 case WeaponKind.StickyBomb: UseStickyBomb(muzzle, forward); break;
             }
         }
@@ -432,14 +452,14 @@ namespace HomeTownStory.Systems
 
             var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             go.name = "RocketProjectile";
-            go.transform.position = muzzle + forward * 0.6f;
+            go.transform.position = muzzle + forward * 1.2f;
             go.transform.rotation = Quaternion.LookRotation(forward) * Quaternion.Euler(90f, 0f, 0f);
-            go.transform.localScale = new Vector3(0.22f, 0.55f, 0.22f);
-            go.GetComponent<Renderer>().sharedMaterial = Palette.CreateMaterial(Palette.CarRed, 0.6f, 0f, true);
+            go.transform.localScale = new Vector3(0.36f, 0.85f, 0.36f);
+            go.GetComponent<Renderer>().sharedMaterial = Palette.CreateMaterial(Palette.CarRed, 0.9f, 0f, true);
             Destroy(go.GetComponent<Collider>());
 
             var holder = new GameObject("RocketRunner");
-            holder.transform.position = muzzle + forward * 0.6f;
+            holder.transform.position = muzzle + forward * 1.2f;
             holder.transform.rotation = Quaternion.LookRotation(forward);
             go.transform.SetParent(holder.transform, true);
             var rp = holder.AddComponent<RocketProjectile>();
@@ -460,8 +480,8 @@ namespace HomeTownStory.Systems
 
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = "ThrownGrenade";
-            go.transform.position = muzzle + forward * 0.5f + Vector3.up * 0.2f;
-            go.transform.localScale = Vector3.one * 0.28f;
+            go.transform.position = muzzle + forward * 0.9f + Vector3.up * 0.25f;
+            go.transform.localScale = Vector3.one * 0.38f;
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = 0.7f;
 #if UNITY_6000_0_OR_NEWER
@@ -563,10 +583,10 @@ namespace HomeTownStory.Systems
             var beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
             beam.transform.position = (start + end) * 0.5f;
             beam.transform.rotation = Quaternion.LookRotation(diff / len);
-            beam.transform.localScale = new Vector3(0.055f, 0.055f, Mathf.Min(len, 24f));
-            beam.GetComponent<Renderer>().sharedMaterial = Palette.CreateMaterial(col, 0.9f, 0f, true);
+            beam.transform.localScale = new Vector3(0.09f, 0.09f, Mathf.Min(len, 38f));
+            beam.GetComponent<Renderer>().sharedMaterial = Palette.CreateMaterial(col, 0.95f, 0f, true);
             Destroy(beam.GetComponent<Collider>());
-            Destroy(beam, 0.06f);
+            Destroy(beam, 0.18f);
         }
 
         public static void SpawnExplosionAt(Vector3 pos, float radius, float dmg, bool raiseWanted)

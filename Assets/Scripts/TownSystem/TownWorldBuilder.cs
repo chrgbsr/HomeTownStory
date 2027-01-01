@@ -1021,6 +1021,12 @@ namespace HomeTownStory.TownSystem
             MakeChildBlock(autoStand, "PostR", new Vector3(5.2f, 1.7f, 0f), new Vector3(0.35f, 3.4f, 0.35f), roof, true);
             BillboardLabel.Attach(autoStand, "AUTO STAND", 4.8f, Palette.AccentMarigold, 58f);
 
+            // 4b. Voiced Street Food & Produce Vendors (Panipuri Store, Sabziwala, Falwala, Samosewala!)
+            BuildStreetVendorStall(root, "PanipuriStore", new Vector3(14f, 0f, -18f), "PANIPURI STORE", red, gold, new[] { cream, gold, green });
+            BuildStreetVendorStall(root, "Sabziwala", new Vector3(36f, 0f, 10f), "SABZIWALA", green, gold, new[] { green, red, GetSolidMat("vOrange", Palette.AccentMarigold, 0.25f) });
+            BuildStreetVendorStall(root, "Falwala", new Vector3(-16f, 0f, 12f), "FALWALA", gold, red, new[] { red, GetSolidMat("vYellow", Palette.StaminaYellow, 0.25f), green });
+            BuildStreetVendorStall(root, "Samosewala", new Vector3(24f, 0f, -10f), "SAMOSEWALA", GetSolidMat("vTerra", Palette.WallTerracotta, 0.2f), gold, new[] { GetSolidMat("vGold", Palette.AccentMarigold, 0.25f), stone, red });
+
             // 5. Tall Palm Trees along main boulevard & ponds
             Vector3[] palms = {
                 new Vector3(-12f, 0f, -72f), new Vector3(12f, 0f, -72f),
@@ -1038,6 +1044,32 @@ namespace HomeTownStory.TownSystem
                 MakeChildBlock(pt, "Frond2", new Vector3(0f, 8.9f, 0f), new Vector3(1.1f, 0.25f, 4.6f), leaf, false);
                 MakeChildBlock(pt, "Crown", new Vector3(0f, 9.5f, 0f), new Vector3(2.2f, 0.6f, 2.2f), leaf, false);
             }
+        }
+
+        private void BuildStreetVendorStall(Transform parent, string name, Vector3 pos, string label, Material canopyMat, Material trimMat, Material[] produceMats)
+        {
+            var st = new GameObject(name).transform;
+            st.SetParent(parent, false);
+            st.position = pos;
+            Material wood = GetSolidMat("vendorWood", Palette.DoorWood, 0.16f);
+            Material wheel = GetSolidMat("vendorWheel", Palette.TireDark, 0.15f);
+            Material silver = GetSolidMat("vendorSteel", Palette.ChromeSilver, 0.72f);
+
+            MakeChildBlock(st, "CartBase", new Vector3(0f, 0.72f, 0f), new Vector3(3.8f, 0.9f, 1.8f), wood, true);
+            MakeChildBlock(st, "Trim", new Vector3(0f, 1.22f, 0f), new Vector3(3.9f, 0.14f, 1.9f), trimMat, false);
+            MakeChildBlock(st, "WheelL", new Vector3(-1.55f, 0.30f, 0.95f), new Vector3(0.58f, 0.58f, 0.16f), wheel, false);
+            MakeChildBlock(st, "WheelR", new Vector3(1.55f, 0.30f, 0.95f), new Vector3(0.58f, 0.58f, 0.16f), wheel, false);
+            MakeChildBlock(st, "PoleL", new Vector3(-1.75f, 1.95f, -0.75f), new Vector3(0.14f, 2.5f, 0.14f), silver, false);
+            MakeChildBlock(st, "PoleR", new Vector3(1.75f, 1.95f, -0.75f), new Vector3(0.14f, 2.5f, 0.14f), silver, false);
+            MakeChildBlock(st, "Canopy", new Vector3(0f, 3.15f, 0f), new Vector3(4.3f, 0.22f, 2.4f), canopyMat, false);
+
+            // Colorful produce/jars/kadai trays on counter!
+            for (int i = 0; i < 3; i++)
+            {
+                Material tm = (produceMats != null && i < produceMats.Length) ? produceMats[i] : trimMat;
+                MakeChildBlock(st, $"Tray_{i}", new Vector3((i - 1) * 1.15f, 1.44f, 0f), new Vector3(0.86f, 0.38f, 0.92f), tm, false);
+            }
+            BillboardLabel.Attach(st, label, 4.0f, Palette.AccentMarigold, 42f);
         }
 
         private void BuildElevationTerrain(string townId, float radiusMeters)

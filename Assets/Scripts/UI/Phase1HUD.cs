@@ -33,6 +33,7 @@ namespace HomeTownStory.UI
         private Text _bannerText;
         private GameObject _armourBarObj;
         private GameObject _bustBarObj;
+        private GameObject _crosshairObj;
         private Image _hpFill;
         private Image _arFill;
         private Image _bustFill;
@@ -154,6 +155,14 @@ namespace HomeTownStory.UI
             gearTxt.alignment = TextAnchor.MiddleCenter;
             gearTxt.rectTransform.anchorMin = Vector2.zero; gearTxt.rectTransform.anchorMax = Vector2.one;
             gearTxt.rectTransform.offsetMin = Vector2.zero; gearTxt.rectTransform.offsetMax = Vector2.zero;
+
+            // Clean center-screen weapon crosshair (shown ONLY when aiming a weapon!)
+            var cross = MakePanel("Crosshair", root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(22f, 22f), new Color(1f, 1f, 1f, 0f), null);
+            MakePanel("CH_H", cross, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(18f, 2.5f), Palette.AccentMarigold, null);
+            MakePanel("CH_V", cross, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2.5f, 18f), Palette.AccentMarigold, null);
+            MakePanel("CH_Dot", cross, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4f, 4f), Palette.CarRed, null);
+            _crosshairObj = cross.gameObject;
+            _crosshairObj.SetActive(false);
 
             BuildFullMapModal(root, arrowSpr);
             BuildSettingsModal(root);
@@ -362,7 +371,7 @@ namespace HomeTownStory.UI
             else if (tab == 5) // CREDITS (cleanly inside Settings > Credits!)
             {
                 var cr = MakeText("CreditsTxt", _settingsContent,
-                    "HOMETOWN STORY  —  v1.6.0\n\n" +
+                    "HOMETOWN STORY  —  v1.7.0\n\n" +
                     "Original 3D Open-World Action-Adventure (Unity 6 URP, Android)\n\n" +
                     "Map & Road Data:\n" +
                     "Map data © OpenStreetMap contributors (openstreetmap.org)\n\n" +
@@ -506,6 +515,11 @@ namespace HomeTownStory.UI
 
             if (_moneyText != null) _moneyText.text = $"₹ {SaveManager.Data.money}";
             if (_speedText != null) _speedText.text = _player.IsInVehicle ? $"{Mathf.RoundToInt(_player.CurrentVehicle.CurrentSpeedKmh)} km/h" : (_player.IsSwimming ? "SWIMMING" : "");
+            if (_crosshairObj != null && WeaponSystem.Instance != null)
+            {
+                bool aim = !_player.IsInVehicle && !_player.IsSwimming && WeaponSystem.Instance.CurrentWeapon != WeaponKind.Fist;
+                if (_crosshairObj.activeSelf != aim) _crosshairObj.SetActive(aim);
+            }
 
             if (_bannerText != null)
             {

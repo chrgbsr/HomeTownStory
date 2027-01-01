@@ -57,6 +57,7 @@ namespace HomeTownStory.Character
         private float _idleTime;
         private float _stepSfxTimer;
         private float _stunTimer;
+        private float _airTime;
         private Vector3 _ejectVelocity;
 
         // Action animation state (punch combo, shoot recoil, throw, hit stagger, busted, carjack, swim!)
@@ -362,6 +363,7 @@ namespace HomeTownStory.Character
             // Coyote time & jump buffer
             if (_controller.isGrounded)
             {
+                _airTime = 0f;
                 _coyoteTimer = 0.14f;
                 if (_velocity.y < 0f) _velocity.y = -2f;
                 if (!_wasGrounded)
@@ -374,6 +376,7 @@ namespace HomeTownStory.Character
             }
             else
             {
+                _airTime += Time.deltaTime;
                 _coyoteTimer -= Time.deltaTime;
             }
 
@@ -507,34 +510,49 @@ namespace HomeTownStory.Character
                 return;
             }
 
-            if (CharacterVisual.TorsoPivot != null)
+            float slerpDt = Time.deltaTime * 12f;
+            bool isRealFalling = _airTime > 0.22f && !IsSwimming && _actionAnim == ActionAnim.None && _velocity.y < -2.8f;
+            if (isRealFalling)
             {
-                CharacterVisual.TorsoPivot.localPosition = new Vector3(0f, 0.72f + bob + idleBreathe, 0f);
-                CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(speedN * 7f, 0f, sin * 2.5f * _gaitBlend);
+                // Smooth braced falling pose (NO ground-seam flicker or hard snapping!)
+                float flail = Mathf.Sin(Time.time * 10f) * 16f;
+                if (CharacterVisual.TorsoPivot != null)
+                {
+                    CharacterVisual.TorsoPivot.localPosition = Vector3.Lerp(CharacterVisual.TorsoPivot.localPosition, new Vector3(0f, 0.78f, 0f), slerpDt);
+                    CharacterVisual.TorsoPivot.localRotation = Quaternion.Slerp(CharacterVisual.TorsoPivot.localRotation, Quaternion.Euler(-12f, 0f, flail * 0.16f), slerpDt);
+                }
+                if (CharacterVisual.HeadPivot != null)
+                    CharacterVisual.HeadPivot.localRotation = Quaternion.Slerp(CharacterVisual.HeadPivot.localRotation, Quaternion.Euler(14f, 0f, 0f), slerpDt);
+                if (CharacterVisual.LeftArmPivot != null)
+                    CharacterVisual.LeftArmPivot.localRotation = Quaternion.Slerp(CharacterVisual.LeftArmPivot.localRotation, Quaternion.Euler(-118f + flail, 0f, 36f), slerpDt);
+                if (CharacterVisual.RightArmPivot != null && !CharacterVisual.HasWeaponEquipped)
+                    CharacterVisual.RightArmPivot.localRotation = Quaternion.Slerp(CharacterVisual.RightArmPivot.localRotation, Quaternion.Euler(-118f - flail, 0f, -36f), slerpDt);
+                if (CharacterVisual.LeftLegPivot != null)
+                    CharacterVisual.LeftLegPivot.localRotation = Quaternion.Slerp(CharacterVisual.LeftLegPivot.localRotation, Quaternion.Euler(-24f, 0f, 6f), slerpDt);
+                if (CharacterVisual.RightLegPivot != null)
+                    CharacterVisual.RightLegPivot.localRotation = Quaternion.Slerp(CharacterVisual.RightLegPivot.localRotation, Quaternion.Euler(16f, 0f, -6f), slerpDt);
             }
-            if (CharacterVisual.LeftLegPivot != null)
-                CharacterVisual.LeftLegPivot.localRotation = Quaternion.Euler(swing, 0f, 0f);
-            if (CharacterVisual.RightLegPivot != null)
-                CharacterVisual.RightLegPivot.localRotation = Quaternion.Euler(-swing, 0f, 0f);
-            if (CharacterVisual.LeftArmPivot != null)
-                CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-swing * 0.85f, 0f, 4f);
-            if (CharacterVisual.RightArmPivot != null)
+            else
             {
-                if (CharacterVisual.HasWeaponEquipped)
-                    CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-82f, 0f, -4f);
-                else
-                    CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(swing * 0.85f, 0f, -4f);
-            }
-
-            // Realistic airborne falling animation (flailing arms + bent knees!)
-            if (!_controller.isGrounded && !IsSwimming && _actionAnim == ActionAnim.None && _velocity.y < -2.4f)
-            {
-                float flail = Mathf.Sin(Time.time * 13f) * 24f;
-                if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-115f + flail, 0f, 38f);
-                if (CharacterVisual.RightArmPivot != null && !CharacterVisual.HasWeaponEquipped) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-115f - flail, 0f, -38f);
-                if (CharacterVisual.LeftLegPivot != null) CharacterVisual.LeftLegPivot.localRotation = Quaternion.Euler(-22f, 0f, 6f);
-                if (CharacterVisual.RightLegPivot != null) CharacterVisual.RightLegPivot.localRotation = Quaternion.Euler(14f, 0f, -6f);
-                if (CharacterVisual.TorsoPivot != null) CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(-10f, 0f, flail * 0.18f);
+                // Smooth full-body gait across ALL 6 pivots (stride, bounce, counter-twist, head stabilization!)
+                if (CharacterVisual.TorsoPivot != null)
+                {
+                    CharacterVisual.TorsoPivot.localPosition = Vector3.Lerp(CharacterVisual.TorsoPivot.localPosition, new Vector3(0f, 0.76f + bob + idleBreathe, 0f), slerpDt);
+                    CharacterVisual.TorsoPivot.localRotation = Quaternion.Slerp(CharacterVisual.TorsoPivot.localRotation, Quaternion.Euler(speedN * 10f, -sin * 8f * _gaitBlend, sin * 3.0f * _gaitBlend), slerpDt);
+                }
+                if (CharacterVisual.HeadPivot != null)
+                    CharacterVisual.HeadPivot.localRotation = Quaternion.Slerp(CharacterVisual.HeadPivot.localRotation, Quaternion.Euler(-speedN * 5f, sin * 5f * _gaitBlend, -sin * 2f * _gaitBlend), slerpDt);
+                if (CharacterVisual.LeftLegPivot != null)
+                    CharacterVisual.LeftLegPivot.localRotation = Quaternion.Slerp(CharacterVisual.LeftLegPivot.localRotation, Quaternion.Euler(swing, 0f, 0f), slerpDt);
+                if (CharacterVisual.RightLegPivot != null)
+                    CharacterVisual.RightLegPivot.localRotation = Quaternion.Slerp(CharacterVisual.RightLegPivot.localRotation, Quaternion.Euler(-swing, 0f, 0f), slerpDt);
+                if (CharacterVisual.LeftArmPivot != null)
+                    CharacterVisual.LeftArmPivot.localRotation = Quaternion.Slerp(CharacterVisual.LeftArmPivot.localRotation, Quaternion.Euler(-swing * 0.85f, 0f, 5f), slerpDt);
+                if (CharacterVisual.RightArmPivot != null)
+                {
+                    Quaternion rTarget = CharacterVisual.HasWeaponEquipped ? Quaternion.Euler(-82f, 0f, -4f) : Quaternion.Euler(swing * 0.85f, 0f, -5f);
+                    CharacterVisual.RightArmPivot.localRotation = Quaternion.Slerp(CharacterVisual.RightArmPivot.localRotation, rTarget, slerpDt);
+                }
             }
 
             // Overlay Action Animations (Punch Combo, Shoot Recoil, Throw, Hit, Busted!)
