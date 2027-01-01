@@ -200,21 +200,29 @@ namespace HomeTownStory.UI
 
         private void BuildSettingsModal(Transform root)
         {
-            var ov = MakePanel("SettingsModal", root, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.05f, 0.06f, 0.10f, 0.94f), null);
+            var ov = MakePanel("SettingsModal", root, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.03f, 0.05f, 0.09f, 0.88f), null);
             ov.anchorMin = Vector2.zero; ov.anchorMax = Vector2.one; ov.offsetMin = Vector2.zero; ov.offsetMax = Vector2.zero;
             _settingsModal = ov.gameObject;
 
-            var card = MakePanel("SettingsCard", ov, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 590f), Palette.Hex("#151923F8"), _pill);
-            var h = MakeText("Header", card, "MENU & SETTINGS", 22, FontStyle.Bold, Palette.AccentMarigold, _font);
-            SetRect(h.rectTransform, new Vector2(0f, 1f), new Vector2(180f, -34f), new Vector2(300f, 34f));
+            Sprite cardSpr = ProceduralVisuals.GetRoundedSprite(18f, 1.5f);
+            var card = MakePanel("SettingsCard", ov, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(980f, 560f), Palette.Hex("#0F141DF8"), cardSpr);
 
-            MakeButton("CloseSet", card, new Vector2(1f, 1f), new Vector2(-78f, -34f), new Vector2(118f, 40f), "RESUME ▶", Palette.ButtonPositive).onClick.AddListener(ToggleSettings);
+            // Top sleek header bar + thin amber accent divider
+            var h = MakeText("Header", card, "PAUSE MENU", 22, FontStyle.Bold, Palette.TextPrimary, _font);
+            SetRect(h.rectTransform, new Vector2(0f, 1f), new Vector2(140f, -34f), new Vector2(240f, 34f));
 
-            string[] tabs = { "SETTINGS", "MISSIONS", "SHOPS", "BUILD/CHEATS", "TRAVEL", "CREDITS" };
+            var accent = MakePanel("HeaderRule", card, new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(932f, 2f), new Color(0.96f, 0.65f, 0.14f, 0.55f), null);
+
+            var resumeBtn = MakeButton("CloseSet", card, new Vector2(1f, 1f), new Vector2(-82f, -34f), new Vector2(124f, 38f), "RESUME  ▶", Palette.SafehouseGreen);
+            resumeBtn.onClick.AddListener(ToggleSettings);
+
+            // Clean modern LEFT SIDEBAR navigation tabs
+            var sidebar = MakePanel("Sidebar", card, new Vector2(0f, 0.5f), new Vector2(106f, -30f), new Vector2(180f, 456f), Palette.Hex("#141B27CC"), ProceduralVisuals.GetRoundedSprite(12f, 1f));
+            string[] tabs = { "SETTINGS", "MISSIONS", "SHOPS", "BUILD / CHEATS", "TRAVEL", "CREDITS" };
             for (int i = 0; i < tabs.Length; i++)
             {
                 int idx = i;
-                var b = MakeButton($"Tab_{i}", card, new Vector2(0f, 1f), new Vector2(88f + i * 150f, -86f), new Vector2(140f, 38f), tabs[i], Palette.PanelLight);
+                var b = MakeButton($"Tab_{i}", sidebar, new Vector2(0.5f, 1f), new Vector2(0f, -42f - i * 64f), new Vector2(156f, 48f), tabs[i], Palette.Hex("#1E2736CC"));
                 b.onClick.AddListener(() => { AudioManager.Instance?.PlayClick(); ShowSettingsTab(idx); });
             }
 
@@ -222,7 +230,7 @@ namespace HomeTownStory.UI
             _settingsContent = content.AddComponent<RectTransform>();
             _settingsContent.SetParent(card, false);
             var crt = (RectTransform)_settingsContent;
-            crt.anchorMin = new Vector2(0.04f, 0.05f); crt.anchorMax = new Vector2(0.96f, 0.78f);
+            crt.anchorMin = new Vector2(0.22f, 0.06f); crt.anchorMax = new Vector2(0.97f, 0.85f);
             crt.offsetMin = Vector2.zero; crt.offsetMax = Vector2.zero;
 
             _settingsModal.SetActive(false);
@@ -246,14 +254,38 @@ namespace HomeTownStory.UI
         {
             _activeTab = tab;
             ClearContent();
-            int row = 0, col = 0;
 
+            // Highlight active sidebar tab cleanly
+            var sidebar = _settingsModal.transform.Find("SettingsCard/Sidebar");
+            if (sidebar != null)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    var t = sidebar.Find($"Tab_{i}");
+                    if (t != null)
+                    {
+                        var img = t.GetComponent<Image>();
+                        if (img != null) img.color = (i == tab) ? Palette.AccentMarigold : Palette.Hex("#1E2736CC");
+                        var lbl = t.GetComponentInChildren<Text>();
+                        if (lbl != null) lbl.color = (i == tab) ? Palette.Hex("#0F141D") : Palette.TextPrimary;
+                    }
+                }
+            }
+
+            int row = 0, col = 0;
             System.Action<string, Color, System.Action> addBtn = (label, color, action) =>
             {
-                var b = MakeButton(label, _settingsContent, new Vector2(0f, 1f),
-                    new Vector2(142f + col * 288f, -36f - row * 68f), new Vector2(268f, 54f), label, color);
-                b.onClick.AddListener(() => { AudioManager.Instance?.PlayClick(); action?.Invoke(); });
-                col++; if (col >= 3) { col = 0; row++; }
+                var rt = MakePanel(label, _settingsContent, new Vector2(0f, 1f),
+                    new Vector2(182f + col * 368f, -34f - row * 68f), new Vector2(348f, 54f), Palette.Hex("#18202ECC"), ProceduralVisuals.GetRoundedSprite(10f, 1f));
+                // Slim left accent strip gives ultra-clean modern AAA game look!
+                MakePanel("Accent", rt, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(5f, 34f), color, null);
+                var btn = rt.gameObject.AddComponent<Button>();
+                var txt = MakeText("Label", rt, label, 14, FontStyle.Bold, Palette.TextPrimary, _font);
+                txt.alignment = TextAnchor.MiddleLeft;
+                txt.rectTransform.anchorMin = Vector2.zero; txt.rectTransform.anchorMax = Vector2.one;
+                txt.rectTransform.offsetMin = new Vector2(18f, 0f); txt.rectTransform.offsetMax = new Vector2(-12f, 0f);
+                btn.onClick.AddListener(() => { AudioManager.Instance?.PlayClick(); action?.Invoke(); });
+                col++; if (col >= 2) { col = 0; row++; }
             };
 
             if (tab == 0) // SETTINGS
@@ -321,7 +353,7 @@ namespace HomeTownStory.UI
             else if (tab == 5) // CREDITS (cleanly inside Settings > Credits!)
             {
                 var cr = MakeText("CreditsTxt", _settingsContent,
-                    "HOMETOWN STORY  —  v1.2.0\n\n" +
+                    "HOMETOWN STORY  —  v1.3.0\n\n" +
                     "Original 3D Open-World Action-Adventure (Unity 6 URP, Android)\n\n" +
                     "Map & Road Data:\n" +
                     "Map data © OpenStreetMap contributors (openstreetmap.org)\n\n" +

@@ -174,7 +174,13 @@ namespace HomeTownStory.InputSystemBridge
             RegisterMovable("Btn_Brake", brakeBtn);
 
             var hornBtn = CreateGlassCircleBtn("Btn_Horn", _vehiclePanel.transform, new Vector2(1f, 0f), new Vector2(-356f, 98f), 74f, "HORN", new Color(0.96f, 0.65f, 0.14f, 0.76f), circleSolid, font, 14);
-            hornBtn.GetComponent<Button>().onClick.AddListener(() => AudioManager.Instance?.PlayHorn());
+            hornBtn.GetComponent<Button>().onClick.AddListener(() =>
+            {
+                if (_player != null && _player.CurrentVehicle != null)
+                    AudioManager.Instance?.PlayHornForKind(_player.CurrentVehicle.kind);
+                else
+                    AudioManager.Instance?.PlayHorn();
+            });
             RegisterMovable("Btn_Horn", hornBtn);
 
             var tiltBtn = CreateGlassPillBtn("Btn_Tilt", _vehiclePanel.transform, new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(138f, 42f), UseTiltSteering ? "TILT ON" : "TILT OFF", new Color(0.12f, 0.15f, 0.22f, 0.76f), pill, font, 14);
@@ -287,7 +293,8 @@ namespace HomeTownStory.InputSystemBridge
                 IsJumpingHeld = kb.spaceKey.isPressed || IsJumpingHeld;
                 if (kb.eKey.wasPressedThisFrame) _enterExitQueued = true;
                 if (kb.cKey.wasPressedThisFrame) _camToggleQueued = true;
-                if (kb.hKey.wasPressedThisFrame && inVehicle) AudioManager.Instance?.PlayHorn();
+                if (kb.hKey.wasPressedThisFrame && inVehicle)
+                    AudioManager.Instance?.PlayHornForKind(_player.CurrentVehicle.kind);
             }
             var mouse = Mouse.current;
             if (mouse != null && mouse.rightButton.isPressed)

@@ -74,7 +74,7 @@ namespace HomeTownStory.Vehicles
             CurrentSpeedKmh = Mathf.Abs(localVel.z) * 3.6f;
 
             if (HasDriver)
-                AudioManager.Instance?.UpdateEngine(true, false, Mathf.Clamp01(Mathf.Abs(localVel.z) / maxForwardSpeed));
+                AudioManager.Instance?.UpdateEngineForKind(true, kind, Mathf.Clamp01(Mathf.Abs(localVel.z) / maxForwardSpeed));
 
             if (wheels != null)
             {

@@ -23,7 +23,7 @@ namespace HomeTownStory.Core
         [Header("Town System")]
         [Tooltip("Assign Assets/Data/TownPackRegistry.asset here (created by Town Pack Creator tool).")]
         public TownPackRegistry townRegistry;
-        public bool alwaysShowCustomizationOnBoot = true;
+        public bool alwaysShowCustomizationOnBoot = false;
 
         private TownPackLoader _loader;
         private TownWorldBuilder _worldBuilder;

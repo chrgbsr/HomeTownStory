@@ -73,7 +73,8 @@ namespace HomeTownStory.TownSystem
 
         private void TryLoad5KmOsmData(string townId, List<TownRoadSegment> roadsOut, List<TownWaterBodySpec> waterOut, List<OsmPlaceJson> placesOut)
         {
-            var ta = Resources.Load<TextAsset>($"TownData/{townId}_5km_unity");
+            // Load real Kushalgarh 4km exact OSM vectors FIRST (23.1915 N, 74.4535 E), fallback to 5km dataset
+            var ta = Resources.Load<TextAsset>($"TownData/{townId}_4km_unity") ?? Resources.Load<TextAsset>($"TownData/{townId}_5km_unity");
             if (ta == null || string.IsNullOrWhiteSpace(ta.text)) return;
 
             try
@@ -220,7 +221,9 @@ namespace HomeTownStory.TownSystem
 
                     if (a.magnitude < 220f || b.magnitude < 220f) nearCenter = true;
 
-                    Vector3 mid = new Vector3((a.x + b.x) * 0.5f, 0.012f, (a.y + b.y) * 0.5f);
+                    // Layer main roads slightly above local streets to eliminate intersection Z-fighting flicker!
+                    float roadY = road.isMainRoad ? 0.022f : 0.013f;
+                    Vector3 mid = new Vector3((a.x + b.x) * 0.5f, roadY, (a.y + b.y) * 0.5f);
                     float angleY = Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg;
 
                     // VISUAL ONLY (no blocking BoxCollider lip -> bikes never get stuck off-road!)
@@ -229,7 +232,7 @@ namespace HomeTownStory.TownSystem
                     seg.transform.SetParent(roadsParent, false);
                     seg.transform.position = mid;
                     seg.transform.rotation = Quaternion.Euler(0f, angleY, 0f);
-                    seg.transform.localScale = new Vector3(road.width, 0.018f, len + road.width * 0.35f);
+                    seg.transform.localScale = new Vector3(road.width, 0.016f, len + road.width * 0.35f);
                     seg.GetComponent<Renderer>().sharedMaterial = asphaltMat;
                     Destroy(seg.GetComponent<Collider>());
                     seg.isStatic = true;
@@ -238,7 +241,7 @@ namespace HomeTownStory.TownSystem
                     var shoulder = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     shoulder.name = "Shoulder";
                     shoulder.transform.SetParent(roadsParent, false);
-                    shoulder.transform.position = new Vector3(mid.x, 0.006f, mid.z);
+                    shoulder.transform.position = new Vector3(mid.x, road.isMainRoad ? 0.008f : 0.004f, mid.z);
                     shoulder.transform.rotation = seg.transform.rotation;
                     shoulder.transform.localScale = new Vector3(road.width + 1.8f, 0.010f, len + road.width * 0.45f);
                     shoulder.GetComponent<Renderer>().sharedMaterial = curbMat;
@@ -591,7 +594,7 @@ namespace HomeTownStory.TownSystem
                 MakeChildBlock(detailRoot, "ZebraW", new Vector3(-9.5f, 0.025f, i * 1.9f), new Vector3(3.0f, 0.008f, 0.9f), whiteMat);
             }
 
-            // Festive Main Bazaar marigold bunting flag strings overhead
+            // Festive Main Bazaar marigold bunting flag strings + iconic Chai Tapri & Samosa stalls!
             for (int row = 0; row < 3; row++)
             {
                 float x = 18f + row * 16f;
@@ -599,6 +602,19 @@ namespace HomeTownStory.TownSystem
                 {
                     MakeChildBlock(detailRoot, "Bunting", new Vector3(x, 6.2f, f * 1.6f), new Vector3(0.2f, 0.65f, 0.65f), (f % 2 == 0) ? flagGold : flagRed);
                 }
+            }
+            Material woodStall = GetSolidMat("stallWood", Palette.DoorWood, 0.16f);
+            Vector3[] stallSpots = { new Vector3(13f, 0f, 8f), new Vector3(-13f, 0f, -6f), new Vector3(28f, 0f, -12f), new Vector3(-22f, 0f, 18f) };
+            for (int s = 0; s < stallSpots.Length; s++)
+            {
+                var st = new GameObject($"ChaiStall_{s}").transform;
+                st.SetParent(detailRoot, false);
+                st.position = stallSpots[s];
+                MakeChildBlock(st, "Counter", new Vector3(0f, 0.55f, 0f), new Vector3(3.2f, 1.1f, 1.4f), woodStall, true);
+                MakeChildBlock(st, "PostL", new Vector3(-1.45f, 1.65f, 0f), new Vector3(0.12f, 2.2f, 0.12f), woodStall, false);
+                MakeChildBlock(st, "PostR", new Vector3(1.45f, 1.65f, 0f), new Vector3(0.12f, 2.2f, 0.12f), woodStall, false);
+                MakeChildBlock(st, "Tarp", new Vector3(0f, 2.75f, 0f), new Vector3(3.6f, 0.14f, 2.0f), (s % 2 == 0) ? flagGold : flagRed, false);
+                BillboardLabel.Attach(st, s % 2 == 0 ? "CHAI TAPRI" : "SAMOSA CART", 3.3f, Palette.AccentMarigold, 28f);
             }
         }
 
@@ -693,7 +709,8 @@ namespace HomeTownStory.TownSystem
 
         private void BuildOsmRealFootprints(string townId, List<TownRoadSegment> roads)
         {
-            var ta = Resources.Load<TextAsset>($"TownData/{townId}_osm_buildings");
+            // Merge exact 4km OSM footprints (true GPS positions) first, fallback to legacy list
+            var ta = Resources.Load<TextAsset>($"TownData/{townId}_4km_unity") ?? Resources.Load<TextAsset>($"TownData/{townId}_osm_buildings");
             if (ta == null || string.IsNullOrWhiteSpace(ta.text)) return;
             try
             {

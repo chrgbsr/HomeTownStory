@@ -49,7 +49,17 @@ namespace HomeTownStory.Vehicles
             Material lightMat = Palette.CreateMaterial(Palette.HeadlightGlow, 0.6f, 0f, true);
             Material tailMat = Palette.CreateMaterial(Palette.TailLightRed, 0.5f, 0f, true);
 
+            // Planted contact shadow beneath car so it never looks like it floats!
+            MakeBlock("ContactShadow", root.transform, new Vector3(0f, -0.45f, 0f), new Vector3(2.25f, 0.02f, 4.45f), Palette.CreateMaterial(new Color(0.04f, 0.04f, 0.06f, 0.45f), 0f));
+
             MakeBlock("Chassis", root.transform, new Vector3(0f, 0.34f, 0f), new Vector3(1.96f, 0.66f, 4.15f), bodyMat);
+            MakeBlock("DoorHandleL", root.transform, new Vector3(-1.00f, 0.56f, -0.10f), new Vector3(0.05f, 0.06f, 0.24f), rimMat);
+            MakeBlock("DoorHandleR", root.transform, new Vector3(1.00f, 0.56f, -0.10f), new Vector3(0.05f, 0.06f, 0.24f), rimMat);
+            MakeBlock("WiperL", root.transform, new Vector3(-0.34f, 0.72f, 0.96f), new Vector3(0.46f, 0.03f, 0.04f), trimMat);
+            MakeBlock("WiperR", root.transform, new Vector3(0.34f, 0.72f, 0.96f), new Vector3(0.46f, 0.03f, 0.04f), trimMat);
+            MakeBlock("Antenna", root.transform, new Vector3(0f, 1.56f, -1.05f), new Vector3(0.03f, 0.44f, 0.03f), rimMat);
+            MakeBlock("SkirtL", root.transform, new Vector3(-1.00f, 0.14f, 0f), new Vector3(0.08f, 0.12f, 3.10f), trimMat);
+            MakeBlock("SkirtR", root.transform, new Vector3(1.00f, 0.14f, 0f), new Vector3(0.08f, 0.12f, 3.10f), trimMat);
             MakeBlock("HoodScoop", root.transform, new Vector3(0f, 0.70f, 1.38f), new Vector3(1.22f, 0.12f, 1.18f), spec.kind == VehicleKind.Supercar ? trimMat : bodyMat);
             MakeBlock("FrontGrille", root.transform, new Vector3(0f, 0.32f, 2.09f), new Vector3(0.92f, 0.24f, 0.08f), trimMat);
             MakeBlock("PlateF", root.transform, new Vector3(0f, 0.16f, 2.18f), new Vector3(0.60f, 0.15f, 0.04f), rimMat);
@@ -68,12 +78,18 @@ namespace HomeTownStory.Vehicles
             MakeBlock("ExhaustR", root.transform, new Vector3(0.55f, 0.12f, -2.18f), new Vector3(0.18f, 0.12f, 0.22f), rimMat);
             if (spec.kind == VehicleKind.Supercar)
             {
-                // Rear aerodynamic wing + side skirts + twin exhaust + racing stripe
+                // Rear aerodynamic wing + carbon splitter + rear diffuser + side intake vents + quad exhaust + racing stripe
+                MakeBlock("SplitterF", root.transform, new Vector3(0f, 0.07f, 2.18f), new Vector3(2.04f, 0.06f, 0.28f), trimMat);
+                MakeBlock("DiffuserR", root.transform, new Vector3(0f, 0.09f, -2.14f), new Vector3(1.68f, 0.14f, 0.22f), trimMat);
+                MakeBlock("VentL", root.transform, new Vector3(-1.00f, 0.40f, -0.58f), new Vector3(0.07f, 0.28f, 0.54f), trimMat);
+                MakeBlock("VentR", root.transform, new Vector3(1.00f, 0.40f, -0.58f), new Vector3(0.07f, 0.28f, 0.54f), trimMat);
                 MakeBlock("SpoilerL", root.transform, new Vector3(-0.68f, 0.86f, -1.88f), new Vector3(0.10f, 0.34f, 0.22f), trimMat);
                 MakeBlock("SpoilerR", root.transform, new Vector3(0.68f, 0.86f, -1.88f), new Vector3(0.10f, 0.34f, 0.22f), trimMat);
-                MakeBlock("SpoilerWing", root.transform, new Vector3(0f, 1.02f, -1.90f), new Vector3(1.94f, 0.08f, 0.38f), trimMat);
+                MakeBlock("SpoilerWing", root.transform, new Vector3(0f, 1.02f, -1.90f), new Vector3(2.02f, 0.08f, 0.42f), trimMat);
                 MakeBlock("Stripe", root.transform, new Vector3(0f, 0.68f, 0.15f), new Vector3(0.32f, 0.02f, 3.80f), trimMat);
                 MakeBlock("ExhaustL", root.transform, new Vector3(-0.55f, 0.12f, -2.18f), new Vector3(0.18f, 0.12f, 0.22f), rimMat);
+                MakeBlock("ExhaustL2", root.transform, new Vector3(-0.34f, 0.12f, -2.18f), new Vector3(0.14f, 0.10f, 0.22f), rimMat);
+                MakeBlock("ExhaustR2", root.transform, new Vector3(0.34f, 0.12f, -2.18f), new Vector3(0.14f, 0.10f, 0.22f), rimMat);
             }
             else
             {
@@ -138,6 +154,7 @@ namespace HomeTownStory.Vehicles
             Material lightMat = Palette.CreateMaterial(Palette.HeadlightGlow, 0.6f, 0f, true);
             Material tailMat = Palette.CreateMaterial(Palette.TailLightRed, 0.5f, 0f, true);
 
+            MakeBlock("ContactShadow", visual, new Vector3(0f, -0.44f, 0f), new Vector3(0.85f, 0.02f, 2.35f), Palette.CreateMaterial(new Color(0.04f, 0.04f, 0.06f, 0.42f), 0f));
             MakeBlock("Frame", visual, new Vector3(0f, 0.38f, 0f), new Vector3(0.38f, 0.40f, 1.50f), bodyMat);
             MakeBlock("Engine", visual, new Vector3(0f, 0.24f, 0.08f), new Vector3(0.46f, 0.32f, 0.56f), chromeMat);
             MakeBlock("Seat", visual, new Vector3(0f, 0.62f, -0.26f), new Vector3(0.40f, 0.15f, 0.80f), darkMat);

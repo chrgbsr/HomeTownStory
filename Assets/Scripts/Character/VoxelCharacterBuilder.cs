@@ -55,6 +55,15 @@ namespace HomeTownStory.Character
             Material navyMat   = Palette.CreateMaterial(Palette.Hex("#1B2D52"), 0.25f);
             Material redMat    = Palette.CreateMaterial(Palette.CarRed, 0.35f);
 
+            // Soft grounded contact shadow disc beneath feet (zero floating look!)
+            var sh = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            sh.name = "ContactShadow";
+            sh.transform.SetParent(VisualRoot, false);
+            sh.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+            sh.transform.localScale = new Vector3(0.76f, 0.01f, 0.76f);
+            sh.GetComponent<Renderer>().sharedMaterial = Palette.CreateMaterial(new Color(0.05f, 0.05f, 0.07f, 0.42f), 0f);
+            Destroy(sh.GetComponent<Collider>());
+
             // --- LEGS (Hip -> Thigh -> Knee -> Shin -> Detailed Boot with Sole) ---
             LeftLegPivot = BuildDetailedLeg("LeftLeg", VisualRoot, new Vector3(-0.14f, 0.76f, 0f), pantsMat, shoeMat, darkMat);
             RightLegPivot = BuildDetailedLeg("RightLeg", VisualRoot, new Vector3(0.14f, 0.76f, 0f), pantsMat, shoeMat, darkMat);
@@ -69,19 +78,25 @@ namespace HomeTownStory.Character
             MakeBlock("Buckle", TorsoPivot, new Vector3(0f, 0.13f, 0.18f), new Vector3(0.12f, 0.07f, 0.03f), isPoliceUniform ? silverMat : goldMat);
             MakeBlock("Chest", TorsoPivot, new Vector3(0f, 0.42f, 0f), new Vector3(0.58f, 0.50f, 0.35f), shirtMat);
             MakeBlock("Collar", TorsoPivot, new Vector3(0f, 0.67f, 0.04f), new Vector3(0.32f, 0.08f, 0.26f), isPoliceUniform ? navyMat : shirtMat);
-            // Chest pockets
+            // Chest pockets + crisp shirt placket & buttons
             MakeBlock("PocketL", TorsoPivot, new Vector3(-0.15f, 0.48f, 0.18f), new Vector3(0.14f, 0.13f, 0.03f), shirtMat);
             MakeBlock("PocketR", TorsoPivot, new Vector3(0.15f, 0.48f, 0.18f), new Vector3(0.14f, 0.13f, 0.03f), shirtMat);
+            MakeBlock("Placket", TorsoPivot, new Vector3(0f, 0.44f, 0.175f), new Vector3(0.05f, 0.44f, 0.02f), isPoliceUniform ? navyMat : darkMat);
+            MakeBlock("Btn1", TorsoPivot, new Vector3(0f, 0.56f, 0.19f), new Vector3(0.035f, 0.035f, 0.02f), goldMat);
+            MakeBlock("Btn2", TorsoPivot, new Vector3(0f, 0.42f, 0.19f), new Vector3(0.035f, 0.035f, 0.02f), goldMat);
+            MakeBlock("Btn3", TorsoPivot, new Vector3(0f, 0.28f, 0.19f), new Vector3(0.035f, 0.035f, 0.02f), goldMat);
 
             if (isPoliceUniform)
             {
-                // Unmistakable Police Officer details: epaulets, badge, red-blue lanyard/stars
+                // Unmistakable Police Officer details: epaulets, badge, belt pouches, tie
                 MakeBlock("EpauletL", TorsoPivot, new Vector3(-0.26f, 0.68f, 0f), new Vector3(0.15f, 0.04f, 0.16f), navyMat);
                 MakeBlock("EpauletR", TorsoPivot, new Vector3(0.26f, 0.68f, 0f), new Vector3(0.15f, 0.04f, 0.16f), navyMat);
                 MakeBlock("StarL", TorsoPivot, new Vector3(-0.26f, 0.71f, 0f), new Vector3(0.06f, 0.03f, 0.06f), goldMat);
                 MakeBlock("StarR", TorsoPivot, new Vector3(0.26f, 0.71f, 0f), new Vector3(0.06f, 0.03f, 0.06f), goldMat);
                 MakeBlock("PoliceBadge", TorsoPivot, new Vector3(-0.15f, 0.54f, 0.20f), new Vector3(0.09f, 0.10f, 0.03f), silverMat);
                 MakeBlock("Tie", TorsoPivot, new Vector3(0f, 0.46f, 0.19f), new Vector3(0.08f, 0.34f, 0.03f), navyMat);
+                MakeBlock("BeltPouchL", TorsoPivot, new Vector3(-0.26f, 0.13f, 0.12f), new Vector3(0.10f, 0.12f, 0.08f), darkMat);
+                MakeBlock("BeltPouchR", TorsoPivot, new Vector3(0.26f, 0.13f, 0.12f), new Vector3(0.10f, 0.12f, 0.08f), darkMat);
             }
 
             // --- ARMS (Shoulder cap -> Upper arm -> Forearm -> Hand + Weapon Mount!) ---
@@ -144,6 +159,7 @@ namespace HomeTownStory.Character
             MakeBlock(name + "_Knee",  pivot, new Vector3(0f, -0.36f, 0.02f), new Vector3(0.20f, 0.12f, 0.22f), pantsMat);
             MakeBlock(name + "_Shin",  pivot, new Vector3(0f, -0.52f, 0f), new Vector3(0.19f, 0.24f, 0.21f), pantsMat);
             MakeBlock(name + "_Boot",  pivot, new Vector3(0f, -0.68f, 0.04f), new Vector3(0.22f, 0.14f, 0.31f), shoeMat);
+            MakeBlock(name + "_Toe",   pivot, new Vector3(0f, -0.69f, 0.18f), new Vector3(0.20f, 0.09f, 0.06f), soleMat);
             MakeBlock(name + "_Sole",  pivot, new Vector3(0f, -0.75f, 0.04f), new Vector3(0.23f, 0.04f, 0.32f), soleMat);
             return pivot;
         }

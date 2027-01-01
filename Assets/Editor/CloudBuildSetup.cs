@@ -66,8 +66,8 @@ namespace HomeTownStory.EditorTools
         {
             PlayerSettings.companyName = "HomeTownStory";
             PlayerSettings.productName = "HomeTown Story";
-            PlayerSettings.bundleVersion = "1.2.0";
-            PlayerSettings.Android.bundleVersionCode = 9;
+            PlayerSettings.bundleVersion = "1.3.0";
+            PlayerSettings.Android.bundleVersionCode = 10;
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.hometownstory.game");
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.allowedAutorotateToPortrait = false;
@@ -252,7 +252,7 @@ namespace HomeTownStory.EditorTools
             var bootGo = new GameObject("GameBootstrap");
             var boot = bootGo.AddComponent<GameBootstrap>();
             boot.townRegistry = registry;
-            boot.alwaysShowCustomizationOnBoot = true;
+            boot.alwaysShowCustomizationOnBoot = false;
 
             EditorSceneManager.SaveScene(scene, ScenePath);
 

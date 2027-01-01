@@ -23,10 +23,12 @@ namespace HomeTownStory.Core
 
         private AudioClip _click, _intro, _footstep, _jump, _land, _door, _horn;
         private AudioClip _punch, _pistol, _smg, _shotgun, _explosion, _crash;
-        private AudioClip _carEngine, _bikeEngine, _sirenClip, _wind;
+        private AudioClip _carEngine, _supercarEngine, _bikeEngine, _superbikeEngine, _autoEngine, _tractorEngine, _heliEngine, _planeEngine, _boatEngine;
+        private AudioClip _hornSport, _hornBike, _hornAuto, _hornTruck, _hornBoat;
+        private AudioClip _sirenClip, _wind;
         private AudioClip _moo, _bark, _bleat, _splash, _busted, _starPickup;
 
-        private bool _engineIsBike;
+        private string _activeEngineKey = "";
         private const int Rate = 44100;
 
         public static AudioManager EnsureInstance()
@@ -302,6 +304,137 @@ namespace HomeTownStory.Core
                 }
             });
 
+            // Vehicle-specific Horns!
+            _hornSport = Synth("HornSport", 0.36f, d =>
+            {
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float env = Mathf.Clamp01(t / 0.01f) * Mathf.Clamp01((0.36f - t) / 0.03f);
+                    float s = Mathf.Sin(2f * Mathf.PI * 523f * t) * 0.45f + Mathf.Sin(2f * Mathf.PI * 659f * t) * 0.42f + Mathf.Sin(2f * Mathf.PI * 1046f * t) * 0.16f;
+                    d[i] = s * env * 0.56f;
+                }
+            });
+            _hornBike = Synth("HornBike", 0.24f, d =>
+            {
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float env = Mathf.Clamp01(t / 0.008f) * Mathf.Clamp01((0.24f - t) / 0.025f);
+                    d[i] = (Mathf.Sin(2f * Mathf.PI * 760f * t) * 0.72f + Mathf.Sin(2f * Mathf.PI * 1520f * t) * 0.25f) * env * 0.5f;
+                }
+            });
+            _hornAuto = Synth("HornAuto", 0.42f, d =>
+            {
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    bool beep = (t < 0.14f) || (t > 0.20f && t < 0.38f);
+                    float s = beep ? (Mathf.Sin(2f * Mathf.PI * 620f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 840f * t) * 0.35f) : 0f;
+                    d[i] = s * 0.52f;
+                }
+            });
+            _hornTruck = Synth("HornTruck", 0.62f, d =>
+            {
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float env = Mathf.Clamp01(t / 0.02f) * Mathf.Clamp01((0.62f - t) / 0.06f);
+                    float s = Mathf.Sin(2f * Mathf.PI * 165f * t) * 0.6f + Mathf.Sin(2f * Mathf.PI * 207f * t) * 0.5f + Mathf.Sin(2f * Mathf.PI * 330f * t) * 0.25f;
+                    d[i] = s * env * 0.62f;
+                }
+            });
+            _hornBoat = Synth("HornBoat", 0.72f, d =>
+            {
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float env = Mathf.Clamp01(t / 0.05f) * Mathf.Clamp01((0.72f - t) / 0.1f);
+                    d[i] = (Mathf.Sin(2f * Mathf.PI * 128f * t) * 0.7f + Mathf.Sin(2f * Mathf.PI * 256f * t) * 0.35f) * env * 0.55f;
+                }
+            });
+
+            // Vehicle-specific Engines!
+            _supercarEngine = Synth("SuperEng", 0.5f, d =>
+            {
+                float lp = 0f;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float baseF = 82f;
+                    float growl = (Mathf.Repeat(t * baseF, 1f) * 2f - 1f) * 0.48f + Mathf.Sin(2f * Mathf.PI * baseF * 2f * t) * 0.45f + Mathf.Sin(2f * Mathf.PI * baseF * 3f * t) * 0.35f;
+                    lp = Mathf.Lerp(lp, growl + Noise(ref rng) * 0.12f, 0.22f);
+                    d[i] = lp * 0.80f;
+                }
+            });
+            _superbikeEngine = Synth("SuperBikeEng", 0.4f, d =>
+            {
+                float lp = 0f;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float whine = Mathf.Sin(2f * Mathf.PI * 195f * t) * 0.5f + Mathf.Sin(2f * Mathf.PI * 390f * t) * 0.32f + (Mathf.Repeat(t * 195f, 1f) * 2f - 1f) * 0.32f;
+                    lp = Mathf.Lerp(lp, whine + Noise(ref rng) * 0.06f, 0.26f);
+                    d[i] = lp * 0.65f;
+                }
+            });
+            _autoEngine = Synth("AutoEng", 0.4f, d =>
+            {
+                float lp = 0f;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float putt = 0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * 28f * t);
+                    float raw = (Mathf.Repeat(t * 112f, 1f) * 2f - 1f) * putt * 0.7f;
+                    lp = Mathf.Lerp(lp, raw + Noise(ref rng) * 0.12f, 0.24f);
+                    d[i] = lp * 0.62f;
+                }
+            });
+            _tractorEngine = Synth("TractorEng", 0.6f, d =>
+            {
+                float lp = 0f;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float chug = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(2f * Mathf.PI * 9f * t)), 2f);
+                    float raw = (Mathf.Sin(2f * Mathf.PI * 36f * t) * 0.7f + (Mathf.Repeat(t * 36f, 1f) * 2f - 1f) * 0.45f) * (0.4f + chug * 0.8f);
+                    lp = Mathf.Lerp(lp, raw + Noise(ref rng) * 0.10f, 0.10f);
+                    d[i] = lp * 0.85f;
+                }
+            });
+            _heliEngine = Synth("HeliEng", 0.5f, d =>
+            {
+                float lp = 0f;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float chop = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(2f * Mathf.PI * 10f * t)), 2.5f);
+                    lp = Mathf.Lerp(lp, Noise(ref rng) * (0.25f + chop * 1.1f), 0.12f);
+                    d[i] = (lp + Mathf.Sin(2f * Mathf.PI * 52f * t) * 0.22f) * 0.82f;
+                }
+            });
+            _planeEngine = Synth("PlaneEng", 0.5f, d =>
+            {
+                float lp = 0f;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float hum = Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.45f + Mathf.Sin(2f * Mathf.PI * 240f * t) * 0.25f;
+                    lp = Mathf.Lerp(lp, hum + Noise(ref rng) * 0.28f, 0.14f);
+                    d[i] = lp * 0.72f;
+                }
+            });
+            _boatEngine = Synth("BoatEng", 0.5f, d =>
+            {
+                float lp = 0f;
+                for (int i = 0; i < d.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    lp = Mathf.Lerp(lp, Mathf.Sin(2f * Mathf.PI * 66f * t) * 0.6f + Noise(ref rng) * 0.18f, 0.10f);
+                    d[i] = lp * 0.68f;
+                }
+            });
+
             // Wailing Police Siren
             _sirenClip = Synth("Siren", 1.4f, d =>
             {
@@ -410,6 +543,19 @@ namespace HomeTownStory.Core
         public void PlayLand() => OneShot(_land, 0.55f, Random.Range(0.92f, 1.06f));
         public void PlayDoor() => OneShot(_door, 0.65f, 1f);
         public void PlayHorn() => OneShot(_horn, 0.68f, 1f);
+        public void PlayHornForKind(HomeTownStory.TownSystem.VehicleKind kind)
+        {
+            switch (kind)
+            {
+                case HomeTownStory.TownSystem.VehicleKind.Supercar: OneShot(_hornSport, 0.76f, 1.0f); break;
+                case HomeTownStory.TownSystem.VehicleKind.Bike: OneShot(_hornBike, 0.68f, 1.0f); break;
+                case HomeTownStory.TownSystem.VehicleKind.Superbike: OneShot(_hornBike, 0.72f, 1.18f); break;
+                case HomeTownStory.TownSystem.VehicleKind.AutoRickshaw: OneShot(_hornAuto, 0.74f, 1.0f); break;
+                case HomeTownStory.TownSystem.VehicleKind.Tractor: OneShot(_hornTruck, 0.85f, 0.92f); break;
+                case HomeTownStory.TownSystem.VehicleKind.Boat: OneShot(_hornBoat, 0.75f, 1.0f); break;
+                default: OneShot(_horn, 0.68f, 1f); break;
+            }
+        }
         public void PlayPunch() => OneShot(_punch, 0.75f, Random.Range(0.90f, 1.10f));
         public void PlayPistol() => OneShot(_pistol, 0.80f, Random.Range(0.94f, 1.06f));
         public void PlaySMG() => OneShot(_smg, 0.70f, Random.Range(0.92f, 1.12f));
@@ -444,6 +590,11 @@ namespace HomeTownStory.Core
 
         public void UpdateEngine(bool active, bool isBike, float speedRatio01)
         {
+            UpdateEngineForKind(active, isBike ? HomeTownStory.TownSystem.VehicleKind.Bike : HomeTownStory.TownSystem.VehicleKind.Car, speedRatio01);
+        }
+
+        public void UpdateEngineForKind(bool active, HomeTownStory.TownSystem.VehicleKind kind, float speedRatio01)
+        {
             if (_engine == null) return;
             if (!active)
             {
@@ -451,14 +602,28 @@ namespace HomeTownStory.Core
                 if (_engine.volume <= 0.005f && _engine.isPlaying) _engine.Stop();
                 return;
             }
-            if (_engineIsBike != isBike || !_engine.isPlaying)
+            string key = kind.ToString();
+            if (_activeEngineKey != key || !_engine.isPlaying)
             {
-                _engineIsBike = isBike;
-                _engine.clip = isBike ? _bikeEngine : _carEngine;
+                _activeEngineKey = key;
+                switch (kind)
+                {
+                    case HomeTownStory.TownSystem.VehicleKind.Supercar: _engine.clip = _supercarEngine; break;
+                    case HomeTownStory.TownSystem.VehicleKind.Bike: _engine.clip = _bikeEngine; break;
+                    case HomeTownStory.TownSystem.VehicleKind.Superbike: _engine.clip = _superbikeEngine; break;
+                    case HomeTownStory.TownSystem.VehicleKind.AutoRickshaw: _engine.clip = _autoEngine; break;
+                    case HomeTownStory.TownSystem.VehicleKind.Tractor: _engine.clip = _tractorEngine; break;
+                    case HomeTownStory.TownSystem.VehicleKind.Helicopter: _engine.clip = _heliEngine; break;
+                    case HomeTownStory.TownSystem.VehicleKind.Plane: _engine.clip = _planeEngine; break;
+                    case HomeTownStory.TownSystem.VehicleKind.Boat: _engine.clip = _boatEngine; break;
+                    default: _engine.clip = _carEngine; break;
+                }
                 _engine.Play();
             }
-            float pitch = isBike ? Mathf.Lerp(0.82f, 2.35f, speedRatio01) : Mathf.Lerp(0.75f, 2.0f, speedRatio01);
-            float vol = Mathf.Lerp(0.18f, 0.44f, speedRatio01);
+            float minP = kind == HomeTownStory.TownSystem.VehicleKind.Tractor ? 0.68f : kind == HomeTownStory.TownSystem.VehicleKind.Superbike ? 0.86f : 0.76f;
+            float maxP = kind == HomeTownStory.TownSystem.VehicleKind.Supercar ? 2.45f : kind == HomeTownStory.TownSystem.VehicleKind.Superbike ? 2.65f : kind == HomeTownStory.TownSystem.VehicleKind.Helicopter ? 1.32f : 1.95f;
+            float pitch = Mathf.Lerp(minP, maxP, speedRatio01);
+            float vol = Mathf.Lerp(0.18f, 0.46f, speedRatio01);
             _engine.pitch = Mathf.Lerp(_engine.pitch, pitch, Time.deltaTime * 6f);
             _engine.volume = Mathf.Lerp(_engine.volume, vol, Time.deltaTime * 5f);
         }

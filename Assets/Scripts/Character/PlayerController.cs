@@ -404,7 +404,7 @@ namespace HomeTownStory.Character
                     CharacterVisual.TorsoPivot.localPosition = new Vector3(0f, 0.72f, 0f);
                     CharacterVisual.TorsoPivot.localRotation = Quaternion.Euler(0f, Mathf.Sin(_gaitPhase) * 14f, 0f);
                 }
-                if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(Mathf.Rad2Deg * strokeL * 0f - 95f + Mathf.Sin(strokeL) * 75f, 0f, 18f);
+                if (CharacterVisual.LeftArmPivot != null) CharacterVisual.LeftArmPivot.localRotation = Quaternion.Euler(-95f + Mathf.Sin(strokeL) * 75f, 0f, 18f);
                 if (CharacterVisual.RightArmPivot != null) CharacterVisual.RightArmPivot.localRotation = Quaternion.Euler(-95f + Mathf.Sin(strokeR) * 75f, 0f, -18f);
                 if (CharacterVisual.LeftLegPivot != null) CharacterVisual.LeftLegPivot.localRotation = Quaternion.Euler(Mathf.Sin(_gaitPhase * 2f) * 28f, 0f, 0f);
                 if (CharacterVisual.RightLegPivot != null) CharacterVisual.RightLegPivot.localRotation = Quaternion.Euler(-Mathf.Sin(_gaitPhase * 2f) * 28f, 0f, 0f);

@@ -69,7 +69,7 @@ namespace HomeTownStory.Vehicles
                 if (Mathf.Abs(steer) > 0.02f)
                     Rb.MoveRotation(Rb.rotation * Quaternion.Euler(0f, steer * steerSpeed * Time.fixedDeltaTime, 0f));
                 CurrentSpeedKmh = GetRbVelocity().magnitude * 3.6f;
-                if (HasDriver) AudioManager.Instance?.UpdateEngine(true, false, Mathf.Clamp01(CurrentSpeedKmh / 140f));
+                if (HasDriver) AudioManager.Instance?.UpdateEngineForKind(true, kind, Mathf.Clamp01(CurrentSpeedKmh / 140f));
                 return;
             }
 
@@ -86,7 +86,7 @@ namespace HomeTownStory.Vehicles
             if (Mathf.Abs(steer) > 0.02f && spdFac > 0.05f)
                 Rb.MoveRotation(Rb.rotation * Quaternion.Euler(0f, steer * steerSpeed * spdFac * (local.z >= -0.1f ? 1f : -1f) * Time.fixedDeltaTime, 0f));
             CurrentSpeedKmh = Mathf.Abs(local.z) * 3.6f;
-            if (HasDriver) AudioManager.Instance?.UpdateEngine(true, kind == VehicleKind.AutoRickshaw, Mathf.Clamp01(Mathf.Abs(local.z) / maxSpeed));
+            if (HasDriver) AudioManager.Instance?.UpdateEngineForKind(true, kind, Mathf.Clamp01(Mathf.Abs(local.z) / maxSpeed));
         }
 
         public static VehicleBase SpawnSpecial(VehicleKind kind, Vector3 pos, float yaw, Transform parent)

@@ -79,7 +79,7 @@ namespace HomeTownStory.Vehicles
             CurrentSpeedKmh = Mathf.Abs(localVel.z) * 3.6f;
 
             if (HasDriver)
-                AudioManager.Instance?.UpdateEngine(true, true, Mathf.Clamp01(Mathf.Abs(localVel.z) / maxForwardSpeed));
+                AudioManager.Instance?.UpdateEngineForKind(true, kind, Mathf.Clamp01(Mathf.Abs(localVel.z) / maxForwardSpeed));
 
             float targetLean = -steer * leanAngle * speedFactor;
             _currentLean = Mathf.Lerp(_currentLean, targetLean, Time.fixedDeltaTime * 11f);
