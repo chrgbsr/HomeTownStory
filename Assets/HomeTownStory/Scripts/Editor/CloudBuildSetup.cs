@@ -1,18 +1,49 @@
 #if UNITY_EDITOR
 using System;
+using System.IO;
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 using HomeTownStory.Editor;
 
 namespace HomeTownStory.EditorTools
 {
     /// <summary>
-    /// Exact pre-export hook configured on Unity Cloud Build target 'android-main'
-    /// (HomeTownStory.EditorTools.CloudBuildSetup.PreExport).
-    /// Runs all 12 phase setup wizards silently in batch mode and keeps APK output ready.
+    /// Pre-export hook for Unity Cloud Build ('HomeTownStory.EditorTools.CloudBuildSetup.PreExport')
+    /// AND full headless APK builder for GitHub Actions / GameCI ('BuildAndroidApkCI').
+    /// Runs all 12 phase setup wizards, URP pipeline/texture fixer, rounded HUD polisher,
+    /// runtime button binder, and core self-tests silently.
     /// </summary>
     public static class CloudBuildSetup
     {
+        private const string ReleaseScenePath = "Assets/HomeTownStory/Scenes/Phase3_KushalgarhGreybox.unity";
+
+        public static void BuildAndroidApkCI()
+        {
+            PreExport();
+
+            string outDir = "build/Android";
+            Directory.CreateDirectory(outDir);
+            string outPath = Path.Combine(outDir, "HomeTownStory-Fixed.apk");
+
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ReleaseScenePath },
+                locationPathName = outPath,
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(opts);
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                Debug.LogError($"[CloudBuildSetup] BuildPlayer FAILED: {report.summary.result} ({report.summary.totalErrors} errors)");
+                EditorApplication.Exit(1);
+                return;
+            }
+            Debug.Log($"[CloudBuildSetup] BuildPlayer SUCCEEDED: {outPath} ({report.summary.totalSize} bytes)");
+        }
+
         public static void PreExport()
         {
             Debug.Log("[CloudBuildSetup] Starting HomeTown Story V2 full build prep (Phases 1 -> 12)...");
