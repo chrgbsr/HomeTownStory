@@ -96,7 +96,7 @@ namespace HomeTownStory.Vehicles
             if (cc != null) cc.enabled = true;
             player.enabled = true;
             _audio.SetEngineRunning(false);
-            EventBus.Publish(new VehicleHudEvent(false, "", 0f, 1, 1f, 1f, false, 0f, false));
+            EventBus.Publish(new VehicleHudEvent(false, "", 0f, 1, 1f, 1f, false, false, 0f));
         }
 
         public void ApplyDamage(in DamageInfo info)
@@ -183,7 +183,7 @@ namespace HomeTownStory.Vehicles
                 EventBus.Publish(new VehicleHudEvent(
                     true, $"{config.displayName} (ALT {transform.position.y:0}m)",
                     _rb.linearVelocity.magnitude * 3.6f, 1,
-                    Health / Mathf.Max(1f, config.maxHealth), Fuel / fuelMax, false, 0f, false));
+                    Health / Mathf.Max(1f, config.maxHealth), Fuel / fuelMax, false, false, 0f));
             }
         }
     }
