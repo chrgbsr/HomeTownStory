@@ -14,6 +14,8 @@ namespace HomeTownStory.Core
 
         [SerializeField] private AudioConfig config;
         private AudioSource _voiceSource;
+        private AudioSource _ambienceSource;
+        private AudioClip _uiClickClip;
         private readonly Queue<AudioSource> _sfxPool = new Queue<AudioSource>();
         private Coroutine _subtitleRoutine;
 
@@ -39,6 +41,16 @@ namespace HomeTownStory.Core
             _voiceSource.playOnAwake = false;
             _voiceSource.spatialBlend = 0f;
 
+            // Gentle startup outdoor breeze ambience so the game is never dead silent
+            _ambienceSource = gameObject.AddComponent<AudioSource>();
+            _ambienceSource.loop = true;
+            _ambienceSource.spatialBlend = 0f;
+            _ambienceSource.volume = Mathf.Clamp01(config.ambienceVolume * 0.16f);
+            _ambienceSource.clip = BuildBreezeClip();
+            _ambienceSource.Play();
+
+            _uiClickClip = BuildClickClip();
+
             for (int i = 0; i < config.sfxPoolSize; i++)
             {
                 var go = new GameObject($"SFX_Source_{i}");
@@ -57,6 +69,47 @@ namespace HomeTownStory.Core
             if (config == null) return;
             config.masterVolume = Mathf.Clamp01(value);
             AudioListener.volume = config.masterVolume;
+        }
+
+        public void PlayUiClick()
+        {
+            if (_uiClickClip == null || _voiceSource == null) return;
+            _voiceSource.PlayOneShot(_uiClickClip, Mathf.Clamp01(config.sfxVolume * 0.55f));
+        }
+
+        private static AudioClip BuildClickClip()
+        {
+            int sr = 16000;
+            int len = sr / 22;
+            var d = new float[len];
+            for (int i = 0; i < len; i++)
+            {
+                float u = i / (float)len;
+                float t = i / (float)sr;
+                d[i] = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(540f, 880f, u) * t) * (1f - u) * 0.35f;
+            }
+            var c = AudioClip.Create("UI_Click", len, 1, sr, false);
+            c.SetData(d, 0);
+            return c;
+        }
+
+        private static AudioClip BuildBreezeClip()
+        {
+            int sr = 16000;
+            int len = sr * 3;
+            var d = new float[len];
+            var rng = new System.Random(2317);
+            float lp = 0f;
+            for (int i = 0; i < len; i++)
+            {
+                float w = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp = lp * 0.94f + w * 0.06f;
+                float swell = 0.65f + 0.35f * Mathf.Sin(2f * Mathf.PI * i / len);
+                d[i] = lp * swell * 0.35f;
+            }
+            var c = AudioClip.Create("Ambient_Breeze", len, 1, sr, false);
+            c.SetData(d, 0);
+            return c;
         }
 
         public void PlayOneShot3D(AudioClip clip, Vector3 position, float volume = 1f, float pitch = 1f)

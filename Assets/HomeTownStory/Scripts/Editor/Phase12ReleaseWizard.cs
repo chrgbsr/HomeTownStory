@@ -29,6 +29,11 @@ namespace HomeTownStory.Editor
                 var player = GameObject.Find("Player_Veer");
                 var dbg = managers.GetComponent<DebugOverlayMenu>() ?? managers.AddComponent<DebugOverlayMenu>();
                 dbg.Configure(player != null ? player.transform : null);
+
+                // Permanently fix pink URP shaders, textures, button layout, and touch input!
+                UrpPipelineAndTextureFixer.ApplyAll();
+                HudLayoutPolisher.Polish();
+
                 EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), Phase3ScenePath);
 
                 // Register release scene cleanly in Build Settings

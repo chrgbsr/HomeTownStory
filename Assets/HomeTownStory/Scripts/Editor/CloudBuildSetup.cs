@@ -34,7 +34,7 @@ namespace HomeTownStory.EditorTools
                 // Match android-main cloud target (direct installable APK)
                 EditorUserBuildSettings.buildAppBundle = false;
                 // Keep consistent package ID with Cloud Build target
-                PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.hometownstory.game");
+                PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.hometownstory.game");
 
                 AssetDatabase.SaveAssets();
                 CoreSelfTests.RunAllTests();
